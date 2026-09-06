@@ -241,6 +241,13 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
 
   void _showEditAccountBottomSheet(Account account) {
     final nameController = TextEditingController(text: account.name);
+    final balanceController = TextEditingController(
+      text: account.balance == 0.0
+          ? '0'
+          : (account.balance == account.balance.roundToDouble()
+              ? account.balance.toInt().toString()
+              : account.balance.toString()),
+    );
     String selectedType = account.type;
     Color selectedColor = account.color;
     bool isDefault = account.isDefault;
@@ -328,68 +335,84 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
                     ),
                     const SizedBox(height: 16),
 
-                    // Read-only Balance Banner (Preserves Ledger Consistency)
-                    Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                    if (account.isSystem) ...[
+                      // Editable Starting Balance for Default / Seeded System Accounts
+                      TextField(
+                        controller: balanceController,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        decoration: InputDecoration(
+                          labelText: isCredit ? 'Initial Balance / Credit Limit' : 'Initial Starting Balance',
+                          hintText: '0.00',
+                          prefixIcon: const Icon(Icons.account_balance_wallet_outlined, size: 20),
+                          helperText: 'You can set the starting balance for this default account.',
+                          helperMaxLines: 2,
                         ),
                       ),
-                      child: Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color: (isCredit ? AppTheme.dangerRed : AppTheme.emeraldGreen).withValues(alpha: 0.15),
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(
-                              Icons.lock_rounded,
-                              size: 16,
-                              color: isCredit ? AppTheme.dangerRed : AppTheme.emeraldGreen,
-                            ),
+                      const SizedBox(height: 16),
+                    ] else ...[
+                      // Read-only Balance Banner (Preserves Ledger Consistency for User Accounts)
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
                           ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    const Flexible(
-                                      child: Text(
-                                        'Current Balance (Locked)',
-                                        style: TextStyle(fontSize: 10.5, color: Colors.grey, fontWeight: FontWeight.w700),
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    CurrencyDisplay(
-                                      amount: isCredit ? -account.balance.abs() : account.balance,
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.w900,
-                                        fontSize: 14,
-                                        color: isCredit ? AppTheme.dangerRed : null,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 2),
-                                const Text(
-                                  'Balance is updated automatically via ledger transactions.',
-                                  style: TextStyle(fontSize: 10, color: Colors.grey),
-                                ),
-                              ],
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(8),
+                              decoration: BoxDecoration(
+                                color: (isCredit ? AppTheme.dangerRed : AppTheme.emeraldGreen).withValues(alpha: 0.15),
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                Icons.lock_rounded,
+                                size: 16,
+                                color: isCredit ? AppTheme.dangerRed : AppTheme.emeraldGreen,
+                              ),
                             ),
-                          ),
-                        ],
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      const Flexible(
+                                        child: Text(
+                                          'Current Balance (Locked)',
+                                          style: TextStyle(fontSize: 10.5, color: Colors.grey, fontWeight: FontWeight.w700),
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      CurrencyDisplay(
+                                        amount: isCredit ? -account.balance.abs() : account.balance,
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w900,
+                                          fontSize: 14,
+                                          color: isCredit ? AppTheme.dangerRed : null,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 2),
+                                  const Text(
+                                    'Balance is updated automatically via ledger transactions.',
+                                    style: TextStyle(fontSize: 10, color: Colors.grey),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 18),
+                      const SizedBox(height: 18),
+                    ],
 
                     const Text(
                       'Account Classification',
@@ -503,9 +526,13 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
                             onPressed: () {
                               final name = nameController.text.trim();
                               if (name.isNotEmpty) {
+                                final double? updatedBalance = account.isSystem
+                                    ? double.tryParse(balanceController.text.trim()) ?? account.balance
+                                    : null;
                                 ref.read(accountsProvider.notifier).updateAccount(
                                       id: account.id,
                                       name: name,
+                                      balance: updatedBalance,
                                       type: selectedType,
                                       color: selectedColor,
                                       isDefault: isDefault,

@@ -446,6 +446,16 @@ class _CategoriesPageState extends ConsumerState<CategoriesPage> with SingleTick
   }
 
   void _confirmDeleteCategory(BuildContext context, AppCategory category) {
+    if (category.isSystem) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('"${category.name}" is a system reserved category and cannot be deleted.'),
+          backgroundColor: AppTheme.dangerRed,
+        ),
+      );
+      return;
+    }
+
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -832,6 +842,28 @@ class _CategoriesPageState extends ConsumerState<CategoriesPage> with SingleTick
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
+                          if (category.isSystem) ...[
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                              decoration: BoxDecoration(
+                                color: Colors.blueGrey.withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(4),
+                                border: Border.all(color: Colors.blueGrey.withValues(alpha: 0.4), width: 0.8),
+                              ),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.lock_outline_rounded, size: 9.5, color: Colors.blueGrey),
+                                  SizedBox(width: 2),
+                                  Text(
+                                    'SYSTEM',
+                                    style: TextStyle(fontSize: 8.5, fontWeight: FontWeight.w900, color: Colors.blueGrey),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                           if (category.isDefault) ...[
                             const SizedBox(width: 6),
                             Container(
@@ -953,16 +985,17 @@ class _CategoriesPageState extends ConsumerState<CategoriesPage> with SingleTick
                           ],
                         ),
                       ),
-                    const PopupMenuItem(
-                      value: 'delete',
-                      child: Row(
-                        children: [
-                          Icon(Icons.delete_outline_rounded, size: 16, color: AppTheme.dangerRed),
-                          SizedBox(width: 8),
-                          Text('Delete Category', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppTheme.dangerRed)),
-                        ],
+                    if (!category.isSystem)
+                      const PopupMenuItem(
+                        value: 'delete',
+                        child: Row(
+                          children: [
+                            Icon(Icons.delete_outline_rounded, size: 16, color: AppTheme.dangerRed),
+                            SizedBox(width: 8),
+                            Text('Delete Category', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppTheme.dangerRed)),
+                          ],
+                        ),
                       ),
-                    ),
                   ],
                 ),
               ],

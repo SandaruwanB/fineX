@@ -21,7 +21,7 @@ class DbHelper {
             final db = await openDatabase(
                 path,
                 password: encryptionKey,
-                version: 4,
+                version: 5,
                 onCreate: _onCreate,
                 onUpgrade: _onUpgrade,
                 onOpen: (db) async {
@@ -37,7 +37,7 @@ class DbHelper {
             try {
                 final plainDb = await openDatabase(
                     path,
-                    version: 4,
+                    version: 5,
                     onCreate: _onCreate,
                     onUpgrade: _onUpgrade,
                 );
@@ -47,7 +47,7 @@ class DbHelper {
                 final encDb = await openDatabase(
                     path,
                     password: encryptionKey,
-                    version: 4,
+                    version: 5,
                     onCreate: _onCreate,
                     onUpgrade: _onUpgrade,
                     onOpen: (db) async {
@@ -64,7 +64,7 @@ class DbHelper {
                 return await openDatabase(
                     path,
                     password: encryptionKey,
-                    version: 4,
+                    version: 5,
                     onCreate: _onCreate,
                     onUpgrade: _onUpgrade,
                     onOpen: (db) async {
@@ -84,7 +84,8 @@ class DbHelper {
         balance REAL NOT NULL,
         type TEXT NOT NULL,
         color INTEGER NOT NULL,
-        is_default INTEGER NOT NULL DEFAULT 0
+        is_default INTEGER NOT NULL DEFAULT 0,
+        is_system INTEGER NOT NULL DEFAULT 0
       )
     ''');
 
@@ -101,6 +102,7 @@ class DbHelper {
         parent_id TEXT,
         is_essential INTEGER NOT NULL DEFAULT 1,
         is_default INTEGER NOT NULL DEFAULT 0,
+        is_system INTEGER NOT NULL DEFAULT 0,
         FOREIGN KEY (parent_id) REFERENCES categories (id) ON DELETE SET NULL
       )
     ''');
@@ -188,6 +190,11 @@ class DbHelper {
 
     if (oldVersion < 4) {
       await db.execute("ALTER TABLE accounts ADD COLUMN is_default INTEGER NOT NULL DEFAULT 0");
+    }
+
+    if (oldVersion < 5) {
+      await db.execute("ALTER TABLE accounts ADD COLUMN is_system INTEGER NOT NULL DEFAULT 0");
+      await db.execute("ALTER TABLE categories ADD COLUMN is_system INTEGER NOT NULL DEFAULT 0");
     }
   }
 

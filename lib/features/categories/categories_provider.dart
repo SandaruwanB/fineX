@@ -14,9 +14,11 @@ class AppCategory {
   final String? parentId;
   final bool? _isEssential; // True: Essential/Mandatory (Need), False: Discretionary/Optional (Want)
   final bool? _isDefault; // True: Default category for quick/fast transactions
+  final bool? _isSystem; // True: System-reserved category (e.g. Loan Interest)
 
   bool get isEssential => _isEssential ?? true;
   bool get isDefault => _isDefault ?? false;
+  bool get isSystem => _isSystem ?? false;
 
   AppCategory({
     required this.id,
@@ -29,8 +31,10 @@ class AppCategory {
     this.parentId,
     bool isEssential = true,
     bool isDefault = false,
+    bool isSystem = false,
   })  : _isEssential = isEssential,
-        _isDefault = isDefault;
+        _isDefault = isDefault,
+        _isSystem = isSystem;
 
   AppCategory copyWith({
     String? id,
@@ -43,6 +47,7 @@ class AppCategory {
     String? parentId,
     bool? isEssential,
     bool? isDefault,
+    bool? isSystem,
   }) {
     return AppCategory(
       id: id ?? this.id,
@@ -55,6 +60,7 @@ class AppCategory {
       parentId: parentId ?? this.parentId,
       isEssential: isEssential ?? this.isEssential,
       isDefault: isDefault ?? this.isDefault,
+      isSystem: isSystem ?? this.isSystem,
     );
   }
 
@@ -70,6 +76,7 @@ class AppCategory {
       'parent_id': parentId,
       'is_essential': isEssential ? 1 : 0,
       'is_default': isDefault ? 1 : 0,
+      'is_system': isSystem ? 1 : 0,
     };
   }
 
@@ -86,6 +93,7 @@ class AppCategory {
       parentId: map['parent_id'] as String?,
       isEssential: map['is_essential'] == null || map['is_essential'] == 1 || map['is_essential'] == true,
       isDefault: map['is_default'] == 1 || map['is_default'] == true,
+      isSystem: map['is_system'] == 1 || map['is_system'] == true,
     );
   }
 }
@@ -96,18 +104,7 @@ class CategoriesNotifier extends StateNotifier<List<AppCategory>> {
   }
 
   static final List<AppCategory> _initialCategories = [
-    // Flat Expense Categories
-    AppCategory(
-      id: 'housing',
-      name: 'Housing & Rent',
-      icon: Icons.home_rounded,
-      budget: 1500.0,
-      spent: 0.0,
-      color: AppTheme.dangerRed,
-      categoryType: 'EXPENSE',
-      isEssential: true,
-      isDefault: false,
-    ),
+    // 10 Default Expense Categories
     AppCategory(
       id: 'food',
       name: 'Food & Dining',
@@ -121,7 +118,7 @@ class CategoriesNotifier extends StateNotifier<List<AppCategory>> {
     ),
     AppCategory(
       id: 'transport',
-      name: 'Transport & Fuel',
+      name: 'Transportation',
       icon: Icons.directions_car_rounded,
       budget: 400.0,
       spent: 0.0,
@@ -142,6 +139,28 @@ class CategoriesNotifier extends StateNotifier<List<AppCategory>> {
       isDefault: false,
     ),
     AppCategory(
+      id: 'housing',
+      name: 'Housing & Rent',
+      icon: Icons.home_rounded,
+      budget: 1500.0,
+      spent: 0.0,
+      color: AppTheme.dangerRed,
+      categoryType: 'EXPENSE',
+      isEssential: true,
+      isDefault: false,
+    ),
+    AppCategory(
+      id: 'shopping',
+      name: 'Shopping & Lifestyle',
+      icon: Icons.shopping_bag_rounded,
+      budget: 350.0,
+      spent: 0.0,
+      color: const Color(0xFFF59E0B),
+      categoryType: 'EXPENSE',
+      isEssential: false,
+      isDefault: false,
+    ),
+    AppCategory(
       id: 'healthcare',
       name: 'Healthcare & Medical',
       icon: Icons.medical_services_rounded,
@@ -154,7 +173,7 @@ class CategoriesNotifier extends StateNotifier<List<AppCategory>> {
     ),
     AppCategory(
       id: 'entertainment',
-      name: 'Entertainment & Leisure',
+      name: 'Entertainment',
       icon: Icons.movie_filter_rounded,
       budget: 400.0,
       spent: 0.0,
@@ -164,21 +183,44 @@ class CategoriesNotifier extends StateNotifier<List<AppCategory>> {
       isDefault: false,
     ),
     AppCategory(
-      id: 'shopping',
-      name: 'Shopping & Luxuries',
-      icon: Icons.shopping_bag_rounded,
-      budget: 350.0,
+      id: 'education',
+      name: 'Education',
+      icon: Icons.school_rounded,
+      budget: 200.0,
       spent: 0.0,
-      color: const Color(0xFFF59E0B),
+      color: const Color(0xFF06B6D4),
       categoryType: 'EXPENSE',
-      isEssential: false,
+      isEssential: true,
+      isDefault: false,
+    ),
+    AppCategory(
+      id: 'loan_interest',
+      name: 'Loan Interest',
+      icon: Icons.account_balance_rounded,
+      budget: 0.0,
+      spent: 0.0,
+      color: const Color(0xFF64748B),
+      categoryType: 'EXPENSE',
+      isEssential: true,
+      isDefault: false,
+      isSystem: true,
+    ),
+    AppCategory(
+      id: 'other_expense',
+      name: 'Other Expense',
+      icon: Icons.category_rounded,
+      budget: 100.0,
+      spent: 0.0,
+      color: const Color(0xFF94A3B8),
+      categoryType: 'EXPENSE',
+      isEssential: true,
       isDefault: false,
     ),
 
-    // Flat Income Categories
+    // 5 Default Income Categories
     AppCategory(
       id: 'salary',
-      name: 'Salary',
+      name: 'Salary / Wage',
       icon: Icons.payments_rounded,
       budget: 0.0,
       spent: 0.0,
@@ -188,8 +230,8 @@ class CategoriesNotifier extends StateNotifier<List<AppCategory>> {
       isDefault: true,
     ),
     AppCategory(
-      id: 'business',
-      name: 'Business & Freelance',
+      id: 'freelance',
+      name: 'Freelance / Side Hustle',
       icon: Icons.work_rounded,
       budget: 0.0,
       spent: 0.0,
@@ -200,7 +242,7 @@ class CategoriesNotifier extends StateNotifier<List<AppCategory>> {
     ),
     AppCategory(
       id: 'investment',
-      name: 'Investments & Returns',
+      name: 'Investments & Dividends',
       icon: Icons.trending_up_rounded,
       budget: 0.0,
       spent: 0.0,
@@ -210,23 +252,23 @@ class CategoriesNotifier extends StateNotifier<List<AppCategory>> {
       isDefault: false,
     ),
     AppCategory(
-      id: 'dividends',
-      name: 'Dividends & Yield',
-      icon: Icons.account_balance_wallet_rounded,
+      id: 'gifts',
+      name: 'Gifts & Grants',
+      icon: Icons.card_giftcard_rounded,
       budget: 0.0,
       spent: 0.0,
-      color: const Color(0xFF6366F1),
+      color: const Color(0xFFEC4899),
       categoryType: 'INCOME',
       isEssential: true,
       isDefault: false,
     ),
     AppCategory(
-      id: 'rental',
-      name: 'Rental & Side Income',
-      icon: Icons.domain_rounded,
+      id: 'other_income',
+      name: 'Other Income',
+      icon: Icons.savings_rounded,
       budget: 0.0,
       spent: 0.0,
-      color: AppTheme.goldAccent,
+      color: const Color(0xFF6366F1),
       categoryType: 'INCOME',
       isEssential: true,
       isDefault: false,

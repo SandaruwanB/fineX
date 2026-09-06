@@ -9,6 +9,7 @@ class Account {
   final String type; // 'checking' | 'savings' | 'credit' | 'cash' | 'loan'
   final Color color;
   final bool isDefault;
+  final bool isSystem;
 
   Account({
     required this.id,
@@ -17,6 +18,7 @@ class Account {
     required this.type,
     required this.color,
     this.isDefault = false,
+    this.isSystem = false,
   });
 
   Account copyWith({
@@ -26,6 +28,7 @@ class Account {
     String? type,
     Color? color,
     bool? isDefault,
+    bool? isSystem,
   }) {
     return Account(
       id: id ?? this.id,
@@ -34,6 +37,7 @@ class Account {
       type: type ?? this.type,
       color: color ?? this.color,
       isDefault: isDefault ?? this.isDefault,
+      isSystem: isSystem ?? this.isSystem,
     );
   }
 
@@ -45,6 +49,7 @@ class Account {
       'type': type,
       'color': color.toARGB32(),
       'is_default': isDefault ? 1 : 0,
+      'is_system': isSystem ? 1 : 0,
     };
   }
 
@@ -56,6 +61,7 @@ class Account {
       type: map['type'] as String,
       color: Color(map['color'] as int),
       isDefault: map['is_default'] == 1 || map['is_default'] == true,
+      isSystem: map['is_system'] == 1 || map['is_system'] == true,
     );
   }
 }
@@ -67,28 +73,31 @@ class AccountsNotifier extends StateNotifier<List<Account>> {
 
   static final List<Account> _initialAccounts = [
     Account(
-      id: '1',
-      name: 'Chase Checking',
-      balance: 14250.40,
-      type: 'checking',
+      id: 'cash_wallet',
+      name: 'Cash Wallet',
+      balance: 0.0,
+      type: 'cash',
       color: const Color(0xFF10B981),
       isDefault: true,
+      isSystem: true,
     ),
     Account(
-      id: '2',
-      name: 'Ally Savings',
-      balance: 85000.00,
-      type: 'savings',
+      id: 'main_bank',
+      name: 'Main Bank',
+      balance: 0.0,
+      type: 'checking',
       color: const Color(0xFF3B82F6),
       isDefault: false,
+      isSystem: true,
     ),
     Account(
-      id: '3',
-      name: 'Amex Gold Card',
-      balance: -1240.20,
-      type: 'credit',
+      id: 'savings_account',
+      name: 'Savings Account',
+      balance: 0.0,
+      type: 'savings',
       color: const Color(0xFFF59E0B),
       isDefault: false,
+      isSystem: true,
     ),
   ];
 
@@ -132,6 +141,7 @@ class AccountsNotifier extends StateNotifier<List<Account>> {
       type: type,
       color: color,
       isDefault: willBeDefault,
+      isSystem: false,
     );
 
     if (willBeDefault && state.isNotEmpty) {
@@ -156,6 +166,7 @@ class AccountsNotifier extends StateNotifier<List<Account>> {
     required String name,
     required String type,
     required Color color,
+    double? balance,
     bool? isDefault,
   }) async {
     final existingIndex = state.indexWhere((acc) => acc.id == id);
@@ -163,16 +174,28 @@ class AccountsNotifier extends StateNotifier<List<Account>> {
 
     final existing = state[existingIndex];
     final bool updatedDefault = isDefault ?? existing.isDefault;
+    final double updatedBalance = balance ?? existing.balance;
 
     final updated = existing.copyWith(
       name: name,
       type: type,
       color: color,
+      balance: updatedBalance,
       isDefault: updatedDefault,
     );
 
+    final Map<String, dynamic> dbData = {
+      'name': name,
+      'type': type,
+      'color': color.toARGB32(),
+      'balance': updatedBalance,
+      'is_default': updatedDefault ? 1 : 0,
+      'is_system': existing.isSystem ? 1 : 0,
+    };
+
     if (updatedDefault && !existing.isDefault) {
       await DbHelper.setDefaultAccount(id);
+      await DbHelper.updateAccount(id, dbData);
       state = state.map((a) {
         if (a.id == id) {
           return updated;
@@ -181,13 +204,7 @@ class AccountsNotifier extends StateNotifier<List<Account>> {
         }
       }).toList();
     } else {
-      await DbHelper.updateAccount(id, {
-        'name': name,
-        'type': type,
-        'color': color.toARGB32(),
-        'is_default': updatedDefault ? 1 : 0,
-      });
-
+      await DbHelper.updateAccount(id, dbData);
       final updatedList = List<Account>.from(state);
       updatedList[existingIndex] = updated;
       state = updatedList;
