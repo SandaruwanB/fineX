@@ -21,7 +21,7 @@ class DbHelper {
             final db = await openDatabase(
                 path,
                 password: encryptionKey,
-                version: 5,
+                version: 6,
                 onCreate: _onCreate,
                 onUpgrade: _onUpgrade,
                 onOpen: (db) async {
@@ -37,7 +37,7 @@ class DbHelper {
             try {
                 final plainDb = await openDatabase(
                     path,
-                    version: 5,
+                    version: 6,
                     onCreate: _onCreate,
                     onUpgrade: _onUpgrade,
                 );
@@ -47,7 +47,7 @@ class DbHelper {
                 final encDb = await openDatabase(
                     path,
                     password: encryptionKey,
-                    version: 5,
+                    version: 6,
                     onCreate: _onCreate,
                     onUpgrade: _onUpgrade,
                     onOpen: (db) async {
@@ -64,7 +64,7 @@ class DbHelper {
                 return await openDatabase(
                     path,
                     password: encryptionKey,
-                    version: 5,
+                    version: 6,
                     onCreate: _onCreate,
                     onUpgrade: _onUpgrade,
                     onOpen: (db) async {
@@ -121,6 +121,7 @@ class DbHelper {
         exchange_rate REAL NOT NULL,
         timestamp TEXT NOT NULL,
         description TEXT,
+        is_tax_deductible INTEGER NOT NULL DEFAULT 0,
         FOREIGN KEY (category_id) REFERENCES categories (id) ON DELETE SET NULL,
         FOREIGN KEY (account_id) REFERENCES accounts (id) ON DELETE CASCADE,
         FOREIGN KEY (transfer_target_account_id) REFERENCES accounts (id) ON DELETE SET NULL
@@ -162,6 +163,7 @@ class DbHelper {
           exchange_rate REAL NOT NULL,
           timestamp TEXT NOT NULL,
           description TEXT,
+          is_tax_deductible INTEGER NOT NULL DEFAULT 0,
           FOREIGN KEY (category_id) REFERENCES categories (id) ON DELETE SET NULL,
           FOREIGN KEY (account_id) REFERENCES accounts (id) ON DELETE CASCADE,
           FOREIGN KEY (transfer_target_account_id) REFERENCES accounts (id) ON DELETE SET NULL
@@ -195,6 +197,14 @@ class DbHelper {
     if (oldVersion < 5) {
       await db.execute("ALTER TABLE accounts ADD COLUMN is_system INTEGER NOT NULL DEFAULT 0");
       await db.execute("ALTER TABLE categories ADD COLUMN is_system INTEGER NOT NULL DEFAULT 0");
+    }
+
+    if (oldVersion < 6) {
+      try {
+        await db.execute("ALTER TABLE transactions ADD COLUMN is_tax_deductible INTEGER NOT NULL DEFAULT 0");
+      } catch (_) {
+        // Column might already exist
+      }
     }
   }
 

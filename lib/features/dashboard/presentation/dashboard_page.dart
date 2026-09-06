@@ -212,6 +212,63 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     }
     final totalNetWorth = liquidTotal - liabilityTotal;
 
+    // Monthly Growth & Trajectory Calculation
+    final now = DateTime.now();
+    final startOfMonth = DateTime(now.year, now.month, 1);
+    double thisMonthInflow = 0.0;
+    double thisMonthOutflow = 0.0;
+    for (var tx in transactions) {
+      if (tx.timestamp.isAfter(startOfMonth.subtract(const Duration(milliseconds: 1)))) {
+        if (tx.flowDirection == 'INFLOW') {
+          thisMonthInflow += tx.amount;
+        } else if (tx.flowDirection == 'OUTFLOW') {
+          thisMonthOutflow += tx.amount;
+        }
+      }
+    }
+    final monthlyNetChange = thisMonthInflow - thisMonthOutflow;
+    final startOfMonthNetWorth = totalNetWorth - monthlyNetChange;
+    double monthlyGrowthRate = 0.0;
+    if (startOfMonthNetWorth > 0) {
+      monthlyGrowthRate = (monthlyNetChange / startOfMonthNetWorth) * 100.0;
+    } else if (totalNetWorth > 0 && monthlyNetChange > 0) {
+      monthlyGrowthRate = 100.0;
+    } else if (startOfMonthNetWorth < 0 && monthlyNetChange < 0) {
+      monthlyGrowthRate = (monthlyNetChange / startOfMonthNetWorth.abs()) * 100.0;
+    } else if (startOfMonthNetWorth == 0 && totalNetWorth > 0) {
+      monthlyGrowthRate = 100.0;
+    } else if (startOfMonthNetWorth == 0 && totalNetWorth < 0) {
+      monthlyGrowthRate = -100.0;
+    }
+
+    // Dynamic 7-day sparkline points
+    final dayBalances = <double>[];
+    for (int i = 6; i >= 0; i--) {
+      final dayEnd = DateTime(now.year, now.month, now.day - i, 23, 59, 59);
+      double futureDiff = 0.0;
+      for (var tx in transactions) {
+        if (tx.timestamp.isAfter(dayEnd)) {
+          if (tx.flowDirection == 'INFLOW') {
+            futureDiff += tx.amount;
+          } else if (tx.flowDirection == 'OUTFLOW') {
+            futureDiff -= tx.amount;
+          }
+        }
+      }
+      dayBalances.add(totalNetWorth - futureDiff);
+    }
+    final minBal = dayBalances.reduce((a, b) => a < b ? a : b);
+    final maxBal = dayBalances.reduce((a, b) => a > b ? a : b);
+    final List<FlSpot> sparklineSpots = [];
+    for (int i = 0; i < 7; i++) {
+      if (maxBal == minBal) {
+        sparklineSpots.add(FlSpot(i.toDouble(), 5.0));
+      } else {
+        final normalized = 2.0 + ((dayBalances[i] - minBal) / (maxBal - minBal)) * 6.0;
+        sparklineSpots.add(FlSpot(i.toDouble(), normalized));
+      }
+    }
+
     if (_fabPosition == const Offset(-1, -1)) {
       _fabPosition = Offset(
         (size.width - 72).clamp(16.0, 1000.0),
@@ -340,7 +397,14 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                     // Wealth Hub Hero: Net Worth with Integrated Sparkline Curve
                     FadeSlideTransition(
                       delay: Duration.zero,
-                      child: _buildWealthHeroUnit(isDark, totalNetWorth, liquidTotal, liabilityTotal),
+                      child: _buildWealthHeroUnit(
+                        isDark,
+                        totalNetWorth,
+                        liquidTotal,
+                        liabilityTotal,
+                        monthlyGrowthRate,
+                        sparklineSpots,
+                      ),
                     ),
                     const SizedBox(height: 20),
 
@@ -509,7 +573,30 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
   }
 
   // --- Hero Unit with Integrated Sparkline ---
-  Widget _buildWealthHeroUnit(bool isDark, double netWorth, double liquid, double liability) {
+  Widget _buildWealthHeroUnit(
+    bool isDark,
+    double netWorth,
+    double liquid,
+    double liability,
+    double monthlyGrowthRate,
+    List<FlSpot> sparklineSpots,
+  ) {
+    final isPositive = monthlyGrowthRate > 0;
+    final isNegative = monthlyGrowthRate < 0;
+    final trendColor = isPositive
+        ? AppTheme.emeraldGreen
+        : (isNegative ? AppTheme.dangerRed : Colors.grey);
+    final trendBg = isPositive
+        ? AppTheme.wealthGreen.withValues(alpha: 0.15)
+        : (isNegative
+            ? AppTheme.dangerRed.withValues(alpha: 0.15)
+            : Colors.grey.withValues(alpha: 0.15));
+    final trendIcon = isPositive
+        ? Icons.trending_up_rounded
+        : (isNegative ? Icons.trending_down_rounded : Icons.trending_flat_rounded);
+    final trendPrefix = isPositive ? '+' : '';
+    final trendText = '$trendPrefix${monthlyGrowthRate.toStringAsFixed(1)}% this month';
+
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
@@ -549,17 +636,9 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                   maxY: 10,
                   lineBarsData: [
                     LineChartBarData(
-                      spots: const [
-                        FlSpot(0, 3.0),
-                        FlSpot(1, 4.2),
-                        FlSpot(2, 3.8),
-                        FlSpot(3, 6.0),
-                        FlSpot(4, 5.5),
-                        FlSpot(5, 7.8),
-                        FlSpot(6, 8.5),
-                      ],
+                      spots: sparklineSpots,
                       isCurved: true,
-                      color: AppTheme.emeraldGreen,
+                      color: trendColor,
                       barWidth: 3,
                       isStrokeCapRound: true,
                       dotData: const FlDotData(show: false),
@@ -567,8 +646,8 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                         show: true,
                         gradient: LinearGradient(
                           colors: [
-                            AppTheme.emeraldGreen.withValues(alpha: 0.4),
-                            AppTheme.emeraldGreen.withValues(alpha: 0.0),
+                            trendColor.withValues(alpha: 0.4),
+                            trendColor.withValues(alpha: 0.0),
                           ],
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
@@ -601,17 +680,17 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
-                        color: AppTheme.wealthGreen.withValues(alpha: 0.15),
+                        color: trendBg,
                         borderRadius: BorderRadius.circular(6),
                       ),
-                      child: const Row(
+                      child: Row(
                         children: [
-                          Icon(Icons.trending_up_rounded, color: AppTheme.emeraldGreen, size: 14),
-                          SizedBox(width: 4),
+                          Icon(trendIcon, color: trendColor, size: 14),
+                          const SizedBox(width: 4),
                           Text(
-                            '+4.8% this month',
+                            trendText,
                             style: TextStyle(
-                              color: AppTheme.emeraldGreen,
+                              color: trendColor,
                               fontSize: 10,
                               fontWeight: FontWeight.w800,
                             ),

@@ -124,6 +124,10 @@ class _AddTransactionModalState extends ConsumerState<AddTransactionModal> {
       }
     }
 
+    final flow = _flowDirection == 'TRANSFER'
+        ? 'TRANSFER'
+        : (_flowDirection == 'INCOME' ? 'INFLOW' : 'OUTFLOW');
+
     final List<TransactionSplit> finalSplits = [];
     if (_flowDirection != 'TRANSFER') {
       if (_isSplitEnabled) {
@@ -133,7 +137,7 @@ class _AddTransactionModalState extends ConsumerState<AddTransactionModal> {
             transactionId: '',
             categoryId: s.categoryId,
             amount: s.amount,
-            flowDirection: _flowDirection,
+            flowDirection: flow,
             description: _descriptionController.text.trim().isNotEmpty ? _descriptionController.text.trim() : null,
           ));
         }
@@ -143,7 +147,7 @@ class _AddTransactionModalState extends ConsumerState<AddTransactionModal> {
           transactionId: '',
           categoryId: _selectedCategoryId!,
           amount: amount,
-          flowDirection: _flowDirection,
+          flowDirection: flow,
           description: _descriptionController.text.trim().isNotEmpty ? _descriptionController.text.trim() : null,
         ));
       }
@@ -151,10 +155,10 @@ class _AddTransactionModalState extends ConsumerState<AddTransactionModal> {
 
     // Save
     await ref.read(transactionsProvider.notifier).addTransaction(
-          flowDirection: _flowDirection == 'TRANSFER' ? 'TRANSFER' : _flowDirection,
+          flowDirection: flow,
           transactionType: _flowDirection == 'TRANSFER'
               ? 'TRANSFER'
-              : (_flowDirection == 'INCOME' ? 'SALARY' : 'OPERATING_EXPENSE'),
+              : (_flowDirection == 'INCOME' ? 'INCOME' : 'EXPENSE'),
           amount: amount,
           categoryId: _flowDirection == 'TRANSFER' ? null : (_isSplitEnabled ? null : _selectedCategoryId),
           accountId: _selectedAccountId!,
@@ -182,11 +186,20 @@ class _AddTransactionModalState extends ConsumerState<AddTransactionModal> {
     final symbol = worldCurrencies[baseCurrency] ?? '\$';
 
     final filteredCategories = categories.where((cat) => cat.categoryType == _flowDirection).toList();
+    final sortedCategories = List<AppCategory>.from(filteredCategories)
+      ..sort((a, b) => (b.isDefault ? 1 : 0).compareTo(a.isDefault ? 1 : 0));
 
-    if (_flowDirection != 'TRANSFER' && filteredCategories.isNotEmpty) {
-      if (_selectedCategoryId == null || !filteredCategories.any((c) => c.id == _selectedCategoryId)) {
-        final defaultCat = filteredCategories.firstWhere((c) => c.isDefault, orElse: () => filteredCategories.first);
+    if (_flowDirection != 'TRANSFER' && sortedCategories.isNotEmpty) {
+      if (_selectedCategoryId == null || !sortedCategories.any((c) => c.id == _selectedCategoryId)) {
+        final defaultCat = sortedCategories.firstWhere((c) => c.isDefault, orElse: () => sortedCategories.first);
         _selectedCategoryId = defaultCat.id;
+      }
+    }
+
+    if (accounts.isNotEmpty) {
+      if (_selectedAccountId == null || !accounts.any((a) => a.id == _selectedAccountId)) {
+        final defaultAcc = accounts.firstWhere((a) => a.isDefault, orElse: () => accounts.first);
+        _selectedAccountId = defaultAcc.id;
       }
     }
 
@@ -243,6 +256,7 @@ class _AddTransactionModalState extends ConsumerState<AddTransactionModal> {
                 onValueChanged: (val) {
                   setState(() {
                     _flowDirection = val;
+                    _selectedCategoryId = null;
                     _isSplitEnabled = false;
                     _splits.clear();
                   });
@@ -284,9 +298,10 @@ class _AddTransactionModalState extends ConsumerState<AddTransactionModal> {
               const SizedBox(height: 20),
 
               DropdownButtonFormField<String>(
+                key: ValueKey('acc_$_selectedAccountId'),
                 initialValue: _selectedAccountId,
                 decoration: const InputDecoration(
-                  labelText: 'Source Account',
+                  labelText: 'Source Account / Payment Method',
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.all(Radius.circular(12)),
                   ),
@@ -297,7 +312,18 @@ class _AddTransactionModalState extends ConsumerState<AddTransactionModal> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(acc.name),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 10,
+                              height: 10,
+                              decoration: BoxDecoration(color: acc.color, shape: BoxShape.circle),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(acc.name),
+                          ],
+                        ),
                         if (acc.isDefault)
                           Container(
                             margin: const EdgeInsets.only(left: 8),
@@ -332,6 +358,7 @@ class _AddTransactionModalState extends ConsumerState<AddTransactionModal> {
 
               if (_flowDirection == 'TRANSFER') ...[
                 DropdownButtonFormField<String>(
+                  key: ValueKey('target_acc_$_selectedTargetAccountId'),
                   initialValue: _selectedTargetAccountId,
                   decoration: const InputDecoration(
                     labelText: 'Destination Account',
@@ -354,21 +381,48 @@ class _AddTransactionModalState extends ConsumerState<AddTransactionModal> {
               ] else ...[
                 if (!_isSplitEnabled) ...[
                   DropdownButtonFormField<String>(
+                    key: ValueKey('cat_${_flowDirection}_$_selectedCategoryId'),
                     initialValue: _selectedCategoryId,
-                    decoration: const InputDecoration(
-                      labelText: 'Category',
-                      border: OutlineInputBorder(
+                    decoration: InputDecoration(
+                      labelText: _flowDirection == 'INCOME' ? 'Income Category' : 'Expense Category',
+                      border: const OutlineInputBorder(
                         borderRadius: BorderRadius.all(Radius.circular(12)),
                       ),
                     ),
-                    items: filteredCategories.map((cat) {
+                    items: sortedCategories.map((cat) {
                       return DropdownMenuItem(
                         value: cat.id,
                         child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Icon(cat.icon, color: cat.color, size: 20),
-                            const SizedBox(width: 12),
-                            Text(cat.name),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(cat.icon, color: cat.color, size: 20),
+                                const SizedBox(width: 10),
+                                Text(cat.name),
+                              ],
+                            ),
+                            if (cat.isDefault)
+                              Container(
+                                margin: const EdgeInsets.only(left: 8),
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: AppTheme.goldAccent.withValues(alpha: 0.15),
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                                child: const Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.star_rounded, size: 12, color: AppTheme.goldAccent),
+                                    SizedBox(width: 2),
+                                    Text(
+                                      'DEFAULT',
+                                      style: TextStyle(fontSize: 8.5, fontWeight: FontWeight.w800, color: AppTheme.goldAccent),
+                                    ),
+                                  ],
+                                ),
+                              ),
                           ],
                         ),
                       );
