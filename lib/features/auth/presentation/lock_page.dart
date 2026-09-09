@@ -12,7 +12,7 @@ class LockPage extends ConsumerStatefulWidget {
   ConsumerState<LockPage> createState() => _LockPageState();
 }
 
-class _LockPageState extends ConsumerState<LockPage> {
+class _LockPageState extends ConsumerState<LockPage> with WidgetsBindingObserver {
   String _enteredPin = '';
   String _errorMessage = '';
   bool _isAuthenticating = false;
@@ -21,12 +21,30 @@ class _LockPageState extends ConsumerState<LockPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _autoBiometricAuth();
+      if (WidgetsBinding.instance.lifecycleState == null ||
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+        _autoBiometricAuth();
+      }
     });
   }
 
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _autoBiometricAuth();
+    }
+  }
+
   Future<void> _autoBiometricAuth() async {
+    if (!mounted) return;
     final state = ref.read(authProvider);
     if (state.isBiometricsEnabled) {
       await _authenticateWithBiometrics();

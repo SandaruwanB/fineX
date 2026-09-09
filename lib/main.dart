@@ -87,7 +87,9 @@ class _AppLifecycleObserverState extends ConsumerState<AppLifecycleObserver> wit
         SystemUiMode.manual,
         overlays: [SystemUiOverlay.top],
       );
-    } else if (state == AppLifecycleState.paused || state == AppLifecycleState.inactive) {
+    } else if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
       final isAutoLockEnabled = ref.read(autoLockProvider);
       if (isAutoLockEnabled) {
         ref.read(authProvider.notifier).logout();
