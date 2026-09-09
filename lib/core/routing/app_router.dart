@@ -15,6 +15,7 @@ import '../../features/categories/presentation/categories_page.dart';
 import '../../features/settings/presentation/settings_page.dart';
 import '../../features/analytics/presentation/analytics_page.dart';
 import '../../features/transactions/presentation/transactions_history_page.dart';
+import '../../features/scheduled_payments/presentation/scheduled_payments_page.dart';
 
 class RouterNotifier extends ChangeNotifier {
   final Ref _ref;
@@ -108,6 +109,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/tax',
         builder: (context, state) => const TransactionsHistoryPage(),
+      ),
+      GoRoute(
+        path: '/schedules',
+        builder: (context, state) => const ScheduledPaymentsPage(),
       ),
       GoRoute(
         path: '/settings',

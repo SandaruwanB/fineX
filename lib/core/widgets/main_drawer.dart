@@ -189,6 +189,13 @@ class MainDrawer extends ConsumerWidget {
                                     route: '/categories',
                                     isActive: activeRoute == '/categories',
                                 ),
+                                _buildDrawerItem(
+                                    context: context,
+                                    icon: Icons.schedule_rounded,
+                                    title: 'Scheduled Payments',
+                                    route: '/schedules',
+                                    isActive: activeRoute == '/schedules',
+                                ),
 
                                 const SizedBox(height: 18),
                                 _buildSectionHeader('INTELLIGENCE & AUDIT'),

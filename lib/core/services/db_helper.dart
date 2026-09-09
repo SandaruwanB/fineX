@@ -21,7 +21,7 @@ class DbHelper {
             final db = await openDatabase(
                 path,
                 password: encryptionKey,
-                version: 6,
+                version: 7,
                 onCreate: _onCreate,
                 onUpgrade: _onUpgrade,
                 onOpen: (db) async {
@@ -37,7 +37,7 @@ class DbHelper {
             try {
                 final plainDb = await openDatabase(
                     path,
-                    version: 6,
+                    version: 7,
                     onCreate: _onCreate,
                     onUpgrade: _onUpgrade,
                 );
@@ -47,7 +47,7 @@ class DbHelper {
                 final encDb = await openDatabase(
                     path,
                     password: encryptionKey,
-                    version: 6,
+                    version: 7,
                     onCreate: _onCreate,
                     onUpgrade: _onUpgrade,
                     onOpen: (db) async {
@@ -64,7 +64,7 @@ class DbHelper {
                 return await openDatabase(
                     path,
                     password: encryptionKey,
-                    version: 6,
+                    version: 7,
                     onCreate: _onCreate,
                     onUpgrade: _onUpgrade,
                     onOpen: (db) async {
@@ -141,6 +141,48 @@ class DbHelper {
         FOREIGN KEY (category_id) REFERENCES categories (id) ON DELETE CASCADE
       )
     ''');
+
+    // Scheduled Payments Table
+    await db.execute('''
+      CREATE TABLE scheduled_payments (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        amount REAL NOT NULL,
+        category_id TEXT NOT NULL,
+        account_id TEXT NOT NULL,
+        frequency TEXT NOT NULL,
+        hour INTEGER NOT NULL DEFAULT 12,
+        minute INTEGER NOT NULL DEFAULT 0,
+        day_of_month INTEGER,
+        month_of_year INTEGER,
+        day_of_year INTEGER,
+        is_auto_deduct INTEGER NOT NULL DEFAULT 1,
+        notify_on_deduct INTEGER NOT NULL DEFAULT 1,
+        is_active INTEGER NOT NULL DEFAULT 1,
+        last_processed_at TEXT,
+        next_due_at TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        FOREIGN KEY (category_id) REFERENCES categories (id) ON DELETE CASCADE,
+        FOREIGN KEY (account_id) REFERENCES accounts (id) ON DELETE CASCADE
+      )
+    ''');
+
+    // Pending Payment Actions Table
+    await db.execute('''
+      CREATE TABLE pending_payment_actions (
+        id TEXT PRIMARY KEY,
+        schedule_id TEXT NOT NULL,
+        title TEXT NOT NULL,
+        amount REAL NOT NULL,
+        category_id TEXT NOT NULL,
+        account_id TEXT NOT NULL,
+        frequency TEXT NOT NULL,
+        due_date TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'PENDING',
+        created_at TEXT NOT NULL,
+        FOREIGN KEY (schedule_id) REFERENCES scheduled_payments (id) ON DELETE CASCADE
+      )
+    ''');
   }
 
   static Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
@@ -205,6 +247,48 @@ class DbHelper {
       } catch (_) {
         // Column might already exist
       }
+    }
+
+    if (oldVersion < 7) {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS scheduled_payments (
+          id TEXT PRIMARY KEY,
+          title TEXT NOT NULL,
+          amount REAL NOT NULL,
+          category_id TEXT NOT NULL,
+          account_id TEXT NOT NULL,
+          frequency TEXT NOT NULL,
+          hour INTEGER NOT NULL DEFAULT 12,
+          minute INTEGER NOT NULL DEFAULT 0,
+          day_of_month INTEGER,
+          month_of_year INTEGER,
+          day_of_year INTEGER,
+          is_auto_deduct INTEGER NOT NULL DEFAULT 1,
+          notify_on_deduct INTEGER NOT NULL DEFAULT 1,
+          is_active INTEGER NOT NULL DEFAULT 1,
+          last_processed_at TEXT,
+          next_due_at TEXT NOT NULL,
+          created_at TEXT NOT NULL,
+          FOREIGN KEY (category_id) REFERENCES categories (id) ON DELETE CASCADE,
+          FOREIGN KEY (account_id) REFERENCES accounts (id) ON DELETE CASCADE
+        )
+      ''');
+
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS pending_payment_actions (
+          id TEXT PRIMARY KEY,
+          schedule_id TEXT NOT NULL,
+          title TEXT NOT NULL,
+          amount REAL NOT NULL,
+          category_id TEXT NOT NULL,
+          account_id TEXT NOT NULL,
+          frequency TEXT NOT NULL,
+          due_date TEXT NOT NULL,
+          status TEXT NOT NULL DEFAULT 'PENDING',
+          created_at TEXT NOT NULL,
+          FOREIGN KEY (schedule_id) REFERENCES scheduled_payments (id) ON DELETE CASCADE
+        )
+      ''');
     }
   }
 
@@ -474,6 +558,94 @@ class DbHelper {
     ''', [startTime, endTime]);
   }
 
+  // --- Scheduled Payments Queries ---
+
+  static Future<List<Map<String, dynamic>>> getScheduledPayments() async {
+    final db = await database;
+    return await db.query('scheduled_payments', orderBy: 'created_at DESC');
+  }
+
+  static Future<void> insertScheduledPayment(Map<String, dynamic> schedule) async {
+    final db = await database;
+    await db.insert(
+      'scheduled_payments',
+      schedule,
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  static Future<void> updateScheduledPayment(String id, Map<String, dynamic> data) async {
+    final db = await database;
+    await db.update(
+      'scheduled_payments',
+      data,
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
+  static Future<void> deleteScheduledPayment(String id) async {
+    final db = await database;
+    await db.transaction((txn) async {
+      await txn.delete('pending_payment_actions', where: 'schedule_id = ?', whereArgs: [id]);
+      await txn.delete('scheduled_payments', where: 'id = ?', whereArgs: [id]);
+    });
+  }
+
+  static Future<void> updateScheduleNextDue(String id, String nextDueAt, String? lastProcessedAt) async {
+    final db = await database;
+    final Map<String, dynamic> updateData = {'next_due_at': nextDueAt};
+    if (lastProcessedAt != null) {
+      updateData['last_processed_at'] = lastProcessedAt;
+    }
+    await db.update(
+      'scheduled_payments',
+      updateData,
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
+  // --- Pending Payment Actions Queries ---
+
+  static Future<List<Map<String, dynamic>>> getPendingPaymentActions() async {
+    final db = await database;
+    return await db.query(
+      'pending_payment_actions',
+      where: 'status = ?',
+      whereArgs: ['PENDING'],
+      orderBy: 'due_date ASC',
+    );
+  }
+
+  static Future<void> insertPendingPaymentAction(Map<String, dynamic> action) async {
+    final db = await database;
+    await db.insert(
+      'pending_payment_actions',
+      action,
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  static Future<void> updatePendingPaymentActionStatus(String id, String status) async {
+    final db = await database;
+    await db.update(
+      'pending_payment_actions',
+      {'status': status},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
+  static Future<void> deletePendingPaymentAction(String id) async {
+    final db = await database;
+    await db.delete(
+      'pending_payment_actions',
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
   // --- Backup & Restore Helpers ---
 
   static Future<Map<String, List<Map<String, dynamic>>>> exportAllData() async {
@@ -482,12 +654,16 @@ class DbHelper {
     final categories = await db.query('categories');
     final transactions = await db.query('transactions');
     final transactionSplits = await db.query('transaction_splits');
+    final scheduledPayments = await db.query('scheduled_payments');
+    final pendingPaymentActions = await db.query('pending_payment_actions');
 
     return {
       'accounts': accounts,
       'categories': categories,
       'transactions': transactions,
       'transaction_splits': transactionSplits,
+      'scheduled_payments': scheduledPayments,
+      'pending_payment_actions': pendingPaymentActions,
     };
   }
 
@@ -495,6 +671,8 @@ class DbHelper {
     final db = await database;
     
     await db.transaction((txn) async {
+      await txn.delete('pending_payment_actions');
+      await txn.delete('scheduled_payments');
       await txn.delete('transaction_splits');
       await txn.delete('transactions');
       await txn.delete('categories');
@@ -527,12 +705,28 @@ class DbHelper {
           await txn.insert('transaction_splits', Map<String, dynamic>.from(split));
         }
       }
+
+      final scheduledPayments = data['scheduled_payments'] as List<dynamic>?;
+      if (scheduledPayments != null) {
+        for (var sched in scheduledPayments) {
+          await txn.insert('scheduled_payments', Map<String, dynamic>.from(sched));
+        }
+      }
+
+      final pendingPaymentActions = data['pending_payment_actions'] as List<dynamic>?;
+      if (pendingPaymentActions != null) {
+        for (var action in pendingPaymentActions) {
+          await txn.insert('pending_payment_actions', Map<String, dynamic>.from(action));
+        }
+      }
     });
   }
 
   static Future<void> clearAllTables() async {
     final db = await database;
     await db.transaction((txn) async {
+      await txn.delete('pending_payment_actions');
+      await txn.delete('scheduled_payments');
       await txn.delete('transaction_splits');
       await txn.delete('transactions');
       await txn.delete('categories');

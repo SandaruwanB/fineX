@@ -5,9 +5,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/routing/app_router.dart';
 import 'core/services/preference_service.dart';
+import 'core/services/notification_service.dart';
+import 'core/services/background_scheduler_service.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_provider.dart';
 import 'features/auth/auth_provider.dart';
+import 'features/scheduled_payments/scheduled_payments_provider.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -20,6 +23,14 @@ void main() async {
 
   // Pre-initialize SharedPreferences for synchronous provider read
   final sharedPreferences = await SharedPreferences.getInstance();
+
+  // Initialize notifications & background recurring scheduler worker
+  try {
+    await NotificationService.initialize();
+    await BackgroundSchedulerService.initialize();
+  } catch (e) {
+    debugPrint('Error initializing background services: $e');
+  }
 
   runApp(
     ProviderScope(
@@ -72,6 +83,9 @@ class _AppLifecycleObserverState extends ConsumerState<AppLifecycleObserver> wit
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.read(scheduledPaymentsProvider.notifier).processDuePayments();
+    });
   }
 
   @override
@@ -87,6 +101,8 @@ class _AppLifecycleObserverState extends ConsumerState<AppLifecycleObserver> wit
         SystemUiMode.manual,
         overlays: [SystemUiOverlay.top],
       );
+      // Auto-check any due payments on app resume
+      ref.read(scheduledPaymentsProvider.notifier).processDuePayments();
     } else if (state == AppLifecycleState.inactive ||
         state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {

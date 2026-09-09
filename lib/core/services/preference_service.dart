@@ -20,6 +20,38 @@ class PreferenceService {
   static const String _keyUserName = 'user_display_name';
   static const String _keyUserEmail = 'user_email_address';
   static const String _keyUserProfileImage = 'user_profile_image_path';
+  static const String _keyAutoDailyPayments = 'auto_daily_payments_enabled';
+  static const String _keyAutoMonthlyPayments = 'auto_monthly_payments_enabled';
+  static const String _keyAutoAnnualPayments = 'auto_annual_payments_enabled';
+  static const String _keyNotifyScheduledPayments = 'notify_scheduled_payments_enabled';
+
+  bool get isAutoDailyPaymentsEnabled =>
+      _prefs.getBool(_keyAutoDailyPayments) ?? true;
+
+  Future<void> setAutoDailyPaymentsEnabled(bool enabled) async {
+    await _prefs.setBool(_keyAutoDailyPayments, enabled);
+  }
+
+  bool get isAutoMonthlyPaymentsEnabled =>
+      _prefs.getBool(_keyAutoMonthlyPayments) ?? true;
+
+  Future<void> setAutoMonthlyPaymentsEnabled(bool enabled) async {
+    await _prefs.setBool(_keyAutoMonthlyPayments, enabled);
+  }
+
+  bool get isAutoAnnualPaymentsEnabled =>
+      _prefs.getBool(_keyAutoAnnualPayments) ?? true;
+
+  Future<void> setAutoAnnualPaymentsEnabled(bool enabled) async {
+    await _prefs.setBool(_keyAutoAnnualPayments, enabled);
+  }
+
+  bool get isNotifyScheduledPaymentsEnabled =>
+      _prefs.getBool(_keyNotifyScheduledPayments) ?? true;
+
+  Future<void> setNotifyScheduledPaymentsEnabled(bool enabled) async {
+    await _prefs.setBool(_keyNotifyScheduledPayments, enabled);
+  }
 
   bool get isOnboardingCompleted =>
       _prefs.getBool(_keyOnboardingCompleted) ?? false;
@@ -315,3 +347,74 @@ final userProfileProvider = StateNotifierProvider<UserProfileNotifier, UserProfi
   final prefService = ref.watch(preferenceServiceProvider);
   return UserProfileNotifier(prefService);
 });
+
+// --- Payment Scheduler Preferences & Notifiers ---
+
+class AutoDailyPaymentsNotifier extends StateNotifier<bool> {
+  final PreferenceService _prefService;
+
+  AutoDailyPaymentsNotifier(this._prefService) : super(_prefService.isAutoDailyPaymentsEnabled);
+
+  Future<void> toggle([bool? enabled]) async {
+    final target = enabled ?? !state;
+    await _prefService.setAutoDailyPaymentsEnabled(target);
+    state = target;
+  }
+}
+
+final autoDailyPaymentsProvider = StateNotifierProvider<AutoDailyPaymentsNotifier, bool>((ref) {
+  final prefService = ref.watch(preferenceServiceProvider);
+  return AutoDailyPaymentsNotifier(prefService);
+});
+
+class AutoMonthlyPaymentsNotifier extends StateNotifier<bool> {
+  final PreferenceService _prefService;
+
+  AutoMonthlyPaymentsNotifier(this._prefService) : super(_prefService.isAutoMonthlyPaymentsEnabled);
+
+  Future<void> toggle([bool? enabled]) async {
+    final target = enabled ?? !state;
+    await _prefService.setAutoMonthlyPaymentsEnabled(target);
+    state = target;
+  }
+}
+
+final autoMonthlyPaymentsProvider = StateNotifierProvider<AutoMonthlyPaymentsNotifier, bool>((ref) {
+  final prefService = ref.watch(preferenceServiceProvider);
+  return AutoMonthlyPaymentsNotifier(prefService);
+});
+
+class AutoAnnualPaymentsNotifier extends StateNotifier<bool> {
+  final PreferenceService _prefService;
+
+  AutoAnnualPaymentsNotifier(this._prefService) : super(_prefService.isAutoAnnualPaymentsEnabled);
+
+  Future<void> toggle([bool? enabled]) async {
+    final target = enabled ?? !state;
+    await _prefService.setAutoAnnualPaymentsEnabled(target);
+    state = target;
+  }
+}
+
+final autoAnnualPaymentsProvider = StateNotifierProvider<AutoAnnualPaymentsNotifier, bool>((ref) {
+  final prefService = ref.watch(preferenceServiceProvider);
+  return AutoAnnualPaymentsNotifier(prefService);
+});
+
+class NotifyScheduledPaymentsNotifier extends StateNotifier<bool> {
+  final PreferenceService _prefService;
+
+  NotifyScheduledPaymentsNotifier(this._prefService) : super(_prefService.isNotifyScheduledPaymentsEnabled);
+
+  Future<void> toggle([bool? enabled]) async {
+    final target = enabled ?? !state;
+    await _prefService.setNotifyScheduledPaymentsEnabled(target);
+    state = target;
+  }
+}
+
+final notifyScheduledPaymentsProvider = StateNotifierProvider<NotifyScheduledPaymentsNotifier, bool>((ref) {
+  final prefService = ref.watch(preferenceServiceProvider);
+  return NotifyScheduledPaymentsNotifier(prefService);
+});
+
