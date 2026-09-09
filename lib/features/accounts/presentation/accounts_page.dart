@@ -55,7 +55,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
                 left: 24,
                 right: 24,
                 top: 24,
-                bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+                bottom: MediaQuery.of(context).viewInsets.bottom + MediaQuery.of(context).padding.bottom + 24,
               ),
               child: SingleChildScrollView(
                 child: Column(
@@ -281,7 +281,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
                 left: 24,
                 right: 24,
                 top: 24,
-                bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+                bottom: MediaQuery.of(context).viewInsets.bottom + MediaQuery.of(context).padding.bottom + 24,
               ),
               child: SingleChildScrollView(
                 child: Column(
@@ -593,7 +593,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
               left: 24,
               right: 24,
               top: 24,
-              bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+              bottom: MediaQuery.of(context).viewInsets.bottom + MediaQuery.of(context).padding.bottom + 24,
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,

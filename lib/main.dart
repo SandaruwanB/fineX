@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -10,6 +11,12 @@ import 'features/auth/auth_provider.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Auto-hide Android bottom system navigation bar (retains top status bar)
+  await SystemChrome.setEnabledSystemUIMode(
+    SystemUiMode.manual,
+    overlays: [SystemUiOverlay.top],
+  );
 
   // Pre-initialize SharedPreferences for synchronous provider read
   final sharedPreferences = await SharedPreferences.getInstance();
@@ -75,7 +82,12 @@ class _AppLifecycleObserverState extends ConsumerState<AppLifecycleObserver> wit
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused || state == AppLifecycleState.inactive) {
+    if (state == AppLifecycleState.resumed) {
+      SystemChrome.setEnabledSystemUIMode(
+        SystemUiMode.manual,
+        overlays: [SystemUiOverlay.top],
+      );
+    } else if (state == AppLifecycleState.paused || state == AppLifecycleState.inactive) {
       final isAutoLockEnabled = ref.read(autoLockProvider);
       if (isAutoLockEnabled) {
         ref.read(authProvider.notifier).logout();

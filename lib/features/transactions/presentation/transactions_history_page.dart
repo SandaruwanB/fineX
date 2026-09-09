@@ -156,7 +156,7 @@ class _TransactionsHistoryPageState extends ConsumerState<TransactionsHistoryPag
           borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
           border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
         ),
-        padding: const EdgeInsets.all(24),
+        padding: EdgeInsets.fromLTRB(24, 24, 24, MediaQuery.of(context).padding.bottom + 24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,

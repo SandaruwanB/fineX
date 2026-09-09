@@ -56,7 +56,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 left: 24,
                 right: 24,
                 top: 24,
-                bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+                bottom: MediaQuery.of(context).viewInsets.bottom + MediaQuery.of(context).padding.bottom + 24,
               ),
               child: SingleChildScrollView(
                 child: Column(
@@ -814,7 +814,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             top: 24,
             left: 24,
             right: 24,
-            bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+            bottom: MediaQuery.of(context).viewInsets.bottom + MediaQuery.of(context).padding.bottom + 24,
           ),
           child: SingleChildScrollView(
             physics: const BouncingScrollPhysics(),

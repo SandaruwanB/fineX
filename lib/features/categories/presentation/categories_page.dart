@@ -100,7 +100,7 @@ class _CategoriesPageState extends ConsumerState<CategoriesPage> with SingleTick
                 left: 24,
                 right: 24,
                 top: 24,
-                bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+                bottom: MediaQuery.of(context).viewInsets.bottom + MediaQuery.of(context).padding.bottom + 24,
               ),
               child: SingleChildScrollView(
                 physics: const BouncingScrollPhysics(),

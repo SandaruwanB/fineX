@@ -84,8 +84,7 @@ class AppCategory {
     return AppCategory(
       id: map['id'] as String,
       name: map['name'] as String,
-      // ignore: non_const_argument_for_const_parameter
-      icon: IconData(map['icon'] as int, fontFamily: 'MaterialIcons'),
+      icon: CategoryIconHelper.getIcon(map['icon'] as int?),
       budget: (map['budget'] as num).toDouble(),
       spent: (map['spent'] as num).toDouble(),
       color: Color(map['color'] as int),
@@ -95,6 +94,72 @@ class AppCategory {
       isDefault: map['is_default'] == 1 || map['is_default'] == true,
       isSystem: map['is_system'] == 1 || map['is_system'] == true,
     );
+  }
+}
+
+class CategoryIconHelper {
+  static const List<IconData> allSupportedIcons = [
+    Icons.restaurant_rounded,
+    Icons.shopping_bag_rounded,
+    Icons.home_rounded,
+    Icons.bolt_rounded,
+    Icons.directions_car_rounded,
+    Icons.local_gas_station_rounded,
+    Icons.movie_filter_rounded,
+    Icons.sports_esports_rounded,
+    Icons.flight_takeoff_rounded,
+    Icons.medical_services_rounded,
+    Icons.fitness_center_rounded,
+    Icons.school_rounded,
+    Icons.work_rounded,
+    Icons.payments_rounded,
+    Icons.trending_up_rounded,
+    Icons.account_balance_rounded,
+    Icons.coffee_rounded,
+    Icons.pets_rounded,
+    Icons.card_giftcard_rounded,
+    Icons.receipt_long_rounded,
+    Icons.savings_rounded,
+    Icons.category_rounded,
+    Icons.swap_horiz_rounded,
+    Icons.credit_card_rounded,
+    Icons.account_balance_wallet_rounded,
+    Icons.fastfood_rounded,
+    Icons.local_cafe_rounded,
+    Icons.local_grocery_store_rounded,
+    Icons.phone_android_rounded,
+    Icons.wifi_rounded,
+    Icons.build_rounded,
+    Icons.cleaning_services_rounded,
+    Icons.family_restroom_rounded,
+    Icons.child_care_rounded,
+    Icons.local_hospital_rounded,
+    Icons.medication_rounded,
+    Icons.beach_access_rounded,
+    Icons.theater_comedy_rounded,
+    Icons.music_note_rounded,
+    Icons.book_rounded,
+    Icons.menu_book_rounded,
+    Icons.computer_rounded,
+    Icons.laptop_rounded,
+    Icons.attach_money_rounded,
+    Icons.currency_exchange_rounded,
+    Icons.monetization_on_rounded,
+    Icons.card_membership_rounded,
+    Icons.redeem_rounded,
+    Icons.volunteer_activism_rounded,
+    Icons.help_outline_rounded,
+    Icons.more_horiz_rounded,
+  ];
+
+  static IconData getIcon(int? codePoint) {
+    if (codePoint == null) return Icons.category_rounded;
+    for (final icon in allSupportedIcons) {
+      if (icon.codePoint == codePoint) {
+        return icon;
+      }
+    }
+    return Icons.category_rounded;
   }
 }
 
