@@ -314,12 +314,14 @@ class _ScheduledPaymentsPageState extends ConsumerState<ScheduledPaymentsPage> {
 
   Widget _buildFilterBar(bool isDark, ScheduledPaymentsState state) {
     final allCount = state.schedules.length;
+    final oneTimeCount = state.schedules.where((s) => s.frequency == 'ONE_TIME').length;
     final dailyCount = state.schedules.where((s) => s.frequency == 'DAILY').length;
     final monthlyCount = state.schedules.where((s) => s.frequency == 'MONTHLY').length;
     final annualCount = state.schedules.where((s) => s.frequency == 'ANNUALLY').length;
 
     final filterItems = [
       {'key': 'ALL', 'label': 'All ($allCount)'},
+      {'key': 'ONE_TIME', 'label': 'One-Time ($oneTimeCount)'},
       {'key': 'DAILY', 'label': 'Daily ($dailyCount)'},
       {'key': 'MONTHLY', 'label': 'Monthly ($monthlyCount)'},
       {'key': 'ANNUALLY', 'label': 'Annually ($annualCount)'},
@@ -392,7 +394,13 @@ class _ScheduledPaymentsPageState extends ConsumerState<ScheduledPaymentsPage> {
     );
 
     String recurrenceDetail = '';
-    if (schedule.frequency == 'DAILY') {
+    if (schedule.frequency == 'ONE_TIME') {
+      if (!schedule.isActive && schedule.lastProcessedAt != null) {
+        recurrenceDetail = 'Completed • ${DateFormat('MMM dd').format(schedule.lastProcessedAt!)}';
+      } else {
+        recurrenceDetail = 'One-Time • ${DateFormat('MMM dd').format(schedule.nextDueAt)} • $timeStr';
+      }
+    } else if (schedule.frequency == 'DAILY') {
       recurrenceDetail = 'Daily • $timeStr';
     } else if (schedule.frequency == 'MONTHLY') {
       recurrenceDetail = 'Day ${schedule.dayOfMonth ?? 1} • $timeStr';

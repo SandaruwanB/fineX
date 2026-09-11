@@ -25,6 +25,7 @@ class _FastScheduleModalState extends ConsumerState<FastScheduleModal> {
   String? _selectedCategoryId;
   late TextEditingController _titleController;
   late TimeOfDay _selectedTime;
+  late DateTime _selectedOneTimeDate;
   late int _selectedDayOfMonth;
   late int _selectedMonthOfYear;
   late int _selectedDayOfYear;
@@ -44,6 +45,7 @@ class _FastScheduleModalState extends ConsumerState<FastScheduleModal> {
       _selectedCategoryId = existing.categoryId;
       _titleController = TextEditingController(text: existing.title);
       _selectedTime = existing.executionTime;
+      _selectedOneTimeDate = existing.nextDueAt;
       _selectedDayOfMonth = existing.dayOfMonth ?? 1;
       _selectedMonthOfYear = existing.monthOfYear ?? DateTime.now().month;
       _selectedDayOfYear = existing.dayOfYear ?? DateTime.now().day;
@@ -51,9 +53,10 @@ class _FastScheduleModalState extends ConsumerState<FastScheduleModal> {
       _notifyOnDeduct = existing.notifyOnDeduct;
     } else {
       _amountStr = '0';
-      _frequency = 'MONTHLY';
+      _frequency = 'ONE_TIME';
       _titleController = TextEditingController();
       _selectedTime = const TimeOfDay(hour: 12, minute: 0);
+      _selectedOneTimeDate = DateTime.now();
       _selectedDayOfMonth = 1;
       _selectedMonthOfYear = DateTime.now().month;
       _selectedDayOfYear = DateTime.now().day;
@@ -143,6 +146,7 @@ class _FastScheduleModalState extends ConsumerState<FastScheduleModal> {
       dayOfMonth: _selectedDayOfMonth,
       monthOfYear: _selectedMonthOfYear,
       dayOfYear: _selectedDayOfYear,
+      specificDate: _selectedOneTimeDate,
     );
 
     if (widget.existing != null) {
@@ -174,6 +178,7 @@ class _FastScheduleModalState extends ConsumerState<FastScheduleModal> {
             dayOfMonth: _selectedDayOfMonth,
             monthOfYear: _selectedMonthOfYear,
             dayOfYear: _selectedDayOfYear,
+            specificDate: _selectedOneTimeDate,
             isAutoDeduct: _isAutoDeduct,
             notifyOnDeduct: _notifyOnDeduct,
           );
@@ -290,27 +295,27 @@ class _FastScheduleModalState extends ConsumerState<FastScheduleModal> {
             ),
             const SizedBox(height: 12),
 
-            // Header Row: Frequency Pills & Account Selector Pill
+            // Header Row: Modal Title & Account Selector Pill
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                // Frequency Toggle
-                Container(
-                  decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF161C2A) : const Color(0xFFF1F5F9),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: AppTheme.emeraldGreen.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Icon(Icons.calendar_month_rounded, color: AppTheme.emeraldGreen, size: 16),
                     ),
-                  ),
-                  padding: const EdgeInsets.all(3),
-                  child: Row(
-                    children: [
-                      _buildFrequencyPill('Daily', 'DAILY', AppTheme.emeraldGreen),
-                      _buildFrequencyPill('Monthly', 'MONTHLY', AppTheme.emeraldGreen),
-                      _buildFrequencyPill('Annually', 'ANNUALLY', AppTheme.emeraldGreen),
-                    ],
-                  ),
+                    const SizedBox(width: 8),
+                    const Text(
+                      'Schedule Payment',
+                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                    ),
+                  ],
                 ),
 
                 // Account Selector Chip
@@ -318,7 +323,7 @@ class _FastScheduleModalState extends ConsumerState<FastScheduleModal> {
                   onTap: () => _showAccountSelectMenu(context, accounts),
                   borderRadius: BorderRadius.circular(12),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     decoration: BoxDecoration(
                       color: isDark ? const Color(0xFF161C2A) : const Color(0xFFF1F5F9),
                       borderRadius: BorderRadius.circular(12),
@@ -327,6 +332,7 @@ class _FastScheduleModalState extends ConsumerState<FastScheduleModal> {
                       ),
                     ),
                     child: Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         Container(
                           width: 8,
@@ -336,18 +342,44 @@ class _FastScheduleModalState extends ConsumerState<FastScheduleModal> {
                             shape: BoxShape.circle,
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        Text(
-                          activeAccount.name,
-                          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+                        const SizedBox(width: 6),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 85),
+                          child: Text(
+                            activeAccount.name,
+                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 11),
+                            overflow: TextOverflow.ellipsis,
+                            maxLines: 1,
+                          ),
                         ),
-                        const SizedBox(width: 4),
-                        const Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: Colors.grey),
+                        const SizedBox(width: 2),
+                        const Icon(Icons.keyboard_arrow_down_rounded, size: 14, color: Colors.grey),
                       ],
                     ),
                   ),
                 ),
               ],
+            ),
+            const SizedBox(height: 12),
+
+            // Frequency Segmented Toggle Bar (Full Width)
+            Container(
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF161C2A) : const Color(0xFFF1F5F9),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+                ),
+              ),
+              padding: const EdgeInsets.all(3),
+              child: Row(
+                children: [
+                  Expanded(child: _buildFrequencyPill('One-Time', 'ONE_TIME', AppTheme.emeraldGreen)),
+                  Expanded(child: _buildFrequencyPill('Daily', 'DAILY', AppTheme.emeraldGreen)),
+                  Expanded(child: _buildFrequencyPill('Monthly', 'MONTHLY', AppTheme.emeraldGreen)),
+                  Expanded(child: _buildFrequencyPill('Annually', 'ANNUALLY', AppTheme.emeraldGreen)),
+                ],
+              ),
             ),
             const SizedBox(height: 14),
 
@@ -414,12 +446,14 @@ class _FastScheduleModalState extends ConsumerState<FastScheduleModal> {
                     child: TextField(
                       controller: _titleController,
                       style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-                      decoration: const InputDecoration(
-                        hintText: 'Payment title (e.g. Netflix, Rent, Internet)...',
-                        hintStyle: TextStyle(fontSize: 12, fontWeight: FontWeight.normal, color: Colors.grey),
+                      decoration: InputDecoration(
+                        hintText: _frequency == 'ONE_TIME'
+                            ? 'Payment title (e.g. Electric Bill, Ticket, Rent)...'
+                            : 'Recurring title (e.g. Netflix, Gym, Hosting)...',
+                        hintStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.normal, color: Colors.grey),
                         border: InputBorder.none,
                         isDense: true,
-                        contentPadding: EdgeInsets.symmetric(vertical: 12),
+                        contentPadding: const EdgeInsets.symmetric(vertical: 12),
                       ),
                     ),
                   ),
@@ -434,6 +468,47 @@ class _FastScheduleModalState extends ConsumerState<FastScheduleModal> {
               physics: const BouncingScrollPhysics(),
               child: Row(
                 children: [
+                  // One-Time Specific Date Picker Pill
+                  if (_frequency == 'ONE_TIME') ...[
+                    InkWell(
+                      onTap: () async {
+                        HapticFeedback.selectionClick();
+                        final now = DateTime.now();
+                        final picked = await showDatePicker(
+                          context: context,
+                          initialDate: _selectedOneTimeDate.isBefore(now) ? now : _selectedOneTimeDate,
+                          firstDate: now,
+                          lastDate: now.add(const Duration(days: 365 * 10)),
+                        );
+                        if (picked != null) {
+                          setState(() => _selectedOneTimeDate = picked);
+                        }
+                      },
+                      borderRadius: BorderRadius.circular(10),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                        decoration: BoxDecoration(
+                          color: isDark ? const Color(0xFF161C2A) : const Color(0xFFF1F5F9),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.event_available_rounded, size: 14, color: AppTheme.emeraldGreen),
+                            const SizedBox(width: 6),
+                            Text(
+                              DateFormat('MMM dd, yyyy').format(_selectedOneTimeDate),
+                              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 11),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+
                   // Time Picker Pill
                   InkWell(
                     onTap: () async {
@@ -784,7 +859,13 @@ class _FastScheduleModalState extends ConsumerState<FastScheduleModal> {
               label: Text(
                 widget.existing != null
                     ? 'Update Schedule • $symbol$_amountStr'
-                    : 'Save $_frequency Schedule • $symbol$_amountStr',
+                    : (_frequency == 'ONE_TIME'
+                        ? 'Schedule One-Time • $symbol$_amountStr'
+                        : (_frequency == 'DAILY'
+                            ? 'Save Daily Schedule • $symbol$_amountStr'
+                            : (_frequency == 'MONTHLY'
+                                ? 'Save Monthly Schedule • $symbol$_amountStr'
+                                : 'Save Annual Schedule • $symbol$_amountStr'))),
                 style: const TextStyle(
                   fontWeight: FontWeight.w900,
                   fontSize: 15,
@@ -817,14 +898,19 @@ class _FastScheduleModalState extends ConsumerState<FastScheduleModal> {
           _frequency = value;
         });
       },
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(vertical: 7),
         decoration: BoxDecoration(
           color: isSelected ? color : Colors.transparent,
           borderRadius: BorderRadius.circular(10),
         ),
         child: Text(
           label,
+          textAlign: TextAlign.center,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(
             color: isSelected ? Colors.white : Colors.grey,
             fontWeight: FontWeight.w800,

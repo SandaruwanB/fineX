@@ -76,6 +76,7 @@ class ScheduledPaymentsNotifier extends StateNotifier<ScheduledPaymentsState> {
     int? dayOfMonth,
     int? monthOfYear,
     int? dayOfYear,
+    DateTime? specificDate,
     bool isAutoDeduct = true,
     bool notifyOnDeduct = true,
   }) async {
@@ -87,6 +88,7 @@ class ScheduledPaymentsNotifier extends StateNotifier<ScheduledPaymentsState> {
       dayOfMonth: dayOfMonth,
       monthOfYear: monthOfYear,
       dayOfYear: dayOfYear,
+      specificDate: specificDate,
     );
 
     final schedule = ScheduledPayment(
@@ -125,7 +127,7 @@ class ScheduledPaymentsNotifier extends StateNotifier<ScheduledPaymentsState> {
   Future<void> toggleActive(String id, bool isActive) async {
     final schedule = state.schedules.firstWhere((s) => s.id == id);
     DateTime nextDue = schedule.nextDueAt;
-    if (isActive && nextDue.isBefore(DateTime.now())) {
+    if (isActive && nextDue.isBefore(DateTime.now()) && schedule.frequency != 'ONE_TIME') {
       nextDue = ScheduledPayment.computeNextDue(
         frequency: schedule.frequency,
         hour: schedule.hour,
@@ -173,29 +175,39 @@ class ScheduledPaymentsNotifier extends StateNotifier<ScheduledPaymentsState> {
                 description: 'Auto-Scheduled: ${schedule.title}',
               );
 
-          // 2. Advance next due date
-          final nextDue = ScheduledPayment.computeNextDue(
-            frequency: schedule.frequency,
-            hour: schedule.hour,
-            minute: schedule.minute,
-            dayOfMonth: schedule.dayOfMonth,
-            monthOfYear: schedule.monthOfYear,
-            dayOfYear: schedule.dayOfYear,
-            fromTime: now,
-          );
+          // 2. Advance next due date or complete one-time
+          if (schedule.frequency == 'ONE_TIME') {
+            final completed = schedule.copyWith(
+              isActive: false,
+              lastProcessedAt: now,
+            );
+            await DbHelper.updateScheduledPayment(schedule.id, completed.toMap());
+          } else {
+            final nextDue = ScheduledPayment.computeNextDue(
+              frequency: schedule.frequency,
+              hour: schedule.hour,
+              minute: schedule.minute,
+              dayOfMonth: schedule.dayOfMonth,
+              monthOfYear: schedule.monthOfYear,
+              dayOfYear: schedule.dayOfYear,
+              fromTime: now,
+            );
 
-          await DbHelper.updateScheduleNextDue(
-            schedule.id,
-            nextDue.toIso8601String(),
-            now.toIso8601String(),
-          );
+            await DbHelper.updateScheduleNextDue(
+              schedule.id,
+              nextDue.toIso8601String(),
+              now.toIso8601String(),
+            );
+          }
 
           // 3. Send notification
           if (schedule.notifyOnDeduct) {
             final notifId = schedule.id.hashCode.abs() % 100000;
             await NotificationService().showPaymentProcessedNotification(
               id: notifId,
-              title: 'Auto-Payment Processed',
+              title: schedule.frequency == 'ONE_TIME'
+                  ? 'One-Time Payment Processed'
+                  : 'Auto-Payment Processed',
               body: 'Deducted ${schedule.amount.toStringAsFixed(2)} for ${schedule.title}',
             );
           }
@@ -219,22 +231,28 @@ class ScheduledPaymentsNotifier extends StateNotifier<ScheduledPaymentsState> {
 
           await DbHelper.insertPendingPaymentAction(action.toMap());
 
-          // Advance next due date so it doesn't trigger repeatedly
-          final nextDue = ScheduledPayment.computeNextDue(
-            frequency: schedule.frequency,
-            hour: schedule.hour,
-            minute: schedule.minute,
-            dayOfMonth: schedule.dayOfMonth,
-            monthOfYear: schedule.monthOfYear,
-            dayOfYear: schedule.dayOfYear,
-            fromTime: now,
-          );
+          if (schedule.frequency == 'ONE_TIME') {
+            final completed = schedule.copyWith(
+              isActive: false,
+            );
+            await DbHelper.updateScheduledPayment(schedule.id, completed.toMap());
+          } else {
+            final nextDue = ScheduledPayment.computeNextDue(
+              frequency: schedule.frequency,
+              hour: schedule.hour,
+              minute: schedule.minute,
+              dayOfMonth: schedule.dayOfMonth,
+              monthOfYear: schedule.monthOfYear,
+              dayOfYear: schedule.dayOfYear,
+              fromTime: now,
+            );
 
-          await DbHelper.updateScheduleNextDue(
-            schedule.id,
-            nextDue.toIso8601String(),
-            null,
-          );
+            await DbHelper.updateScheduleNextDue(
+              schedule.id,
+              nextDue.toIso8601String(),
+              null,
+            );
+          }
 
           if (schedule.notifyOnDeduct) {
             final notifId = schedule.id.hashCode.abs() % 100000;
@@ -270,6 +288,15 @@ class ScheduledPaymentsNotifier extends StateNotifier<ScheduledPaymentsState> {
           timestamp: now,
           description: 'Scheduled Payment: ${action.title}',
         );
+
+    final matchSchedule = state.schedules.where((s) => s.id == action.scheduleId).firstOrNull;
+    if (matchSchedule != null && matchSchedule.frequency == 'ONE_TIME') {
+      final updated = matchSchedule.copyWith(
+        isActive: false,
+        lastProcessedAt: now,
+      );
+      await DbHelper.updateScheduledPayment(matchSchedule.id, updated.toMap());
+    }
 
     await DbHelper.deletePendingPaymentAction(action.id);
     await _ref.read(accountsProvider.notifier).loadAccounts();

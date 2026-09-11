@@ -116,5 +116,17 @@ void main() {
 
       expect(nextDueNextYear, DateTime(2027, 5, 10, 12, 0));
     });
+
+    test('One-time schedule computes exact specific target date and time', () {
+      final specificDate = DateTime(2026, 11, 20);
+      final nextDue = ScheduledPayment.computeNextDue(
+        frequency: 'ONE_TIME',
+        hour: 16,
+        minute: 45,
+        specificDate: specificDate,
+      );
+
+      expect(nextDue, DateTime(2026, 11, 20, 16, 45));
+    });
   });
 }

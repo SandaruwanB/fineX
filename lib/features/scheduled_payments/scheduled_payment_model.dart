@@ -135,9 +135,21 @@ class ScheduledPayment {
     int? dayOfMonth,
     int? monthOfYear,
     int? dayOfYear,
+    DateTime? specificDate,
     DateTime? fromTime,
   }) {
     final now = fromTime ?? DateTime.now();
+
+    if (frequency == 'ONE_TIME') {
+      if (specificDate != null) {
+        return DateTime(specificDate.year, specificDate.month, specificDate.day, hour, minute);
+      }
+      DateTime candidate = DateTime(now.year, now.month, now.day, hour, minute);
+      if (candidate.isBefore(now)) {
+        candidate = candidate.add(const Duration(days: 1));
+      }
+      return candidate;
+    }
 
     if (frequency == 'DAILY') {
       DateTime candidate = DateTime(now.year, now.month, now.day, hour, minute);

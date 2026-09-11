@@ -45,13 +45,24 @@ void callbackDispatcher() {
               'is_tax_deductible': 0,
             };
             await DbHelper.insertTransactionWithReconciliation(txMap, []);
-            await DbHelper.updateScheduleNextDue(schedule.id, nextDue.toIso8601String(), now.toIso8601String());
+
+            if (schedule.frequency == 'ONE_TIME') {
+              final completed = schedule.copyWith(
+                isActive: false,
+                lastProcessedAt: now,
+              );
+              await DbHelper.updateScheduledPayment(schedule.id, completed.toMap());
+            } else {
+              await DbHelper.updateScheduleNextDue(schedule.id, nextDue.toIso8601String(), now.toIso8601String());
+            }
 
             if (schedule.notifyOnDeduct) {
               final notifId = schedule.id.hashCode.abs() % 100000;
               await NotificationService().showPaymentProcessedNotification(
                 id: notifId,
-                title: 'Auto-Payment Processed',
+                title: schedule.frequency == 'ONE_TIME'
+                    ? 'One-Time Payment Processed'
+                    : 'Auto-Payment Processed',
                 body: 'Deducted ${schedule.amount.toStringAsFixed(2)} for ${schedule.title}',
               );
             }
@@ -70,7 +81,15 @@ void callbackDispatcher() {
               'created_at': now.toIso8601String(),
             };
             await DbHelper.insertPendingPaymentAction(actionMap);
-            await DbHelper.updateScheduleNextDue(schedule.id, nextDue.toIso8601String(), null);
+
+            if (schedule.frequency == 'ONE_TIME') {
+              final completed = schedule.copyWith(
+                isActive: false,
+              );
+              await DbHelper.updateScheduledPayment(schedule.id, completed.toMap());
+            } else {
+              await DbHelper.updateScheduleNextDue(schedule.id, nextDue.toIso8601String(), null);
+            }
 
             if (schedule.notifyOnDeduct) {
               final notifId = schedule.id.hashCode.abs() % 100000;
