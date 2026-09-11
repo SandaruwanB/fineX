@@ -1,5 +1,4 @@
 import 'package:workmanager/workmanager.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'db_helper.dart';
 import 'notification_service.dart';
 import '../../features/scheduled_payments/scheduled_payment_model.dart';
@@ -10,12 +9,6 @@ const String scheduledPaymentsTaskKey = 'com.finex.scheduled_payments_task';
 void callbackDispatcher() {
   Workmanager().executeTask((task, inputData) async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final isDailyAuto = prefs.getBool('auto_daily_payments_enabled') ?? true;
-      final isMonthlyAuto = prefs.getBool('auto_monthly_payments_enabled') ?? true;
-      final isAnnualAuto = prefs.getBool('auto_annual_payments_enabled') ?? true;
-      final isNotifyEnabled = prefs.getBool('notify_scheduled_payments_enabled') ?? true;
-
       final now = DateTime.now();
       final schedulesData = await DbHelper.getScheduledPayments();
       final schedules = schedulesData.map((m) => ScheduledPayment.fromMap(m)).toList();
@@ -23,10 +16,7 @@ void callbackDispatcher() {
       for (final schedule in schedules) {
         if (!schedule.isActive) continue;
         if (schedule.nextDueAt.isBefore(now) || schedule.nextDueAt.isAtSameMomentAs(now)) {
-          bool canAutoDeduct = schedule.isAutoDeduct;
-          if (schedule.frequency == 'DAILY' && !isDailyAuto) canAutoDeduct = false;
-          if (schedule.frequency == 'MONTHLY' && !isMonthlyAuto) canAutoDeduct = false;
-          if (schedule.frequency == 'ANNUALLY' && !isAnnualAuto) canAutoDeduct = false;
+          final canAutoDeduct = schedule.isAutoDeduct;
 
           final nextDue = ScheduledPayment.computeNextDue(
             frequency: schedule.frequency,
@@ -57,7 +47,7 @@ void callbackDispatcher() {
             await DbHelper.insertTransactionWithReconciliation(txMap, []);
             await DbHelper.updateScheduleNextDue(schedule.id, nextDue.toIso8601String(), now.toIso8601String());
 
-            if (schedule.notifyOnDeduct && isNotifyEnabled) {
+            if (schedule.notifyOnDeduct) {
               final notifId = schedule.id.hashCode.abs() % 100000;
               await NotificationService().showPaymentProcessedNotification(
                 id: notifId,
@@ -82,7 +72,7 @@ void callbackDispatcher() {
             await DbHelper.insertPendingPaymentAction(actionMap);
             await DbHelper.updateScheduleNextDue(schedule.id, nextDue.toIso8601String(), null);
 
-            if (isNotifyEnabled) {
+            if (schedule.notifyOnDeduct) {
               final notifId = schedule.id.hashCode.abs() % 100000;
               await NotificationService().showPendingApprovalNotification(
                 id: notifId,

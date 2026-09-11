@@ -321,10 +321,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final separatorFormat = ref.watch(numberSeparatorFormatProvider);
     final decimalDigits = ref.watch(decimalDigitsProvider);
     final isCurrencySpacingEnabled = ref.watch(currencySpacingProvider);
-    final isAutoDaily = ref.watch(autoDailyPaymentsProvider);
-    final isAutoMonthly = ref.watch(autoMonthlyPaymentsProvider);
-    final isAutoAnnual = ref.watch(autoAnnualPaymentsProvider);
-    final isNotifyScheduled = ref.watch(notifyScheduledPaymentsProvider);
     final userProfile = ref.watch(userProfileProvider);
     final hasCustomPhoto = userProfile.imagePath != null &&
         userProfile.imagePath!.isNotEmpty &&
@@ -600,66 +596,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                       : 'Compact (e.g. ${worldCurrencies[baseCurrency] ?? '\$'}75,000)',
                   style: const TextStyle(fontSize: 12),
                 ),
-              ),
-            ]),
-            const SizedBox(height: 24),
-
-            // Automated Payment Scheduler Settings
-            _buildSectionTitle('AUTOMATED PAYMENT SCHEDULER'),
-            const SizedBox(height: 10),
-            _buildSettingCard(isDark, [
-              SwitchListTile(
-                value: isAutoDaily,
-                activeTrackColor: AppTheme.emeraldGreen,
-                onChanged: (val) {
-                  ref.read(autoDailyPaymentsProvider.notifier).toggle();
-                },
-                secondary: _buildSettingIcon(Icons.today_rounded, AppTheme.neonBlue, isDark),
-                title: const Text('Auto-Execute Daily Schedules', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-                subtitle: const Text('Automatically deduct and post recurring daily payments', style: TextStyle(fontSize: 12)),
-              ),
-              Divider(height: 1, color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
-              SwitchListTile(
-                value: isAutoMonthly,
-                activeTrackColor: AppTheme.emeraldGreen,
-                onChanged: (val) {
-                  ref.read(autoMonthlyPaymentsProvider.notifier).toggle();
-                },
-                secondary: _buildSettingIcon(Icons.calendar_view_month_rounded, AppTheme.electricIndigo, isDark),
-                title: const Text('Auto-Execute Monthly Schedules', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-                subtitle: const Text('Automatically deduct and post recurring monthly payments', style: TextStyle(fontSize: 12)),
-              ),
-              Divider(height: 1, color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
-              SwitchListTile(
-                value: isAutoAnnual,
-                activeTrackColor: AppTheme.emeraldGreen,
-                onChanged: (val) {
-                  ref.read(autoAnnualPaymentsProvider.notifier).toggle();
-                },
-                secondary: _buildSettingIcon(Icons.event_repeat_rounded, AppTheme.goldAccent, isDark),
-                title: const Text('Auto-Execute Annual Schedules', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-                subtitle: const Text('Automatically deduct and post yearly recurring payments', style: TextStyle(fontSize: 12)),
-              ),
-              Divider(height: 1, color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
-              SwitchListTile(
-                value: isNotifyScheduled,
-                activeTrackColor: AppTheme.emeraldGreen,
-                onChanged: (val) {
-                  ref.read(notifyScheduledPaymentsProvider.notifier).toggle();
-                },
-                secondary: _buildSettingIcon(Icons.notifications_active_rounded, AppTheme.wealthGreen, isDark),
-                title: const Text('Payment Notifications & Prompts', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-                subtitle: const Text('Alert when payments deduct or need manual approval', style: TextStyle(fontSize: 12)),
-              ),
-              Divider(height: 1, color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
-              ListTile(
-                leading: _buildSettingIcon(Icons.auto_mode_rounded, AppTheme.emeraldGreen, isDark),
-                title: const Text('Manage Scheduled Payments', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-                subtitle: const Text('View and configure all active recurring bills & expenses', style: TextStyle(fontSize: 12)),
-                trailing: const Icon(Icons.chevron_right_rounded, size: 20, color: Colors.grey),
-                onTap: () {
-                  context.push('/schedules');
-                },
               ),
             ]),
             const SizedBox(height: 24),

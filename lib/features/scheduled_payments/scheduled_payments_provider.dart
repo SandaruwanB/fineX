@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/services/db_helper.dart';
 import '../../core/services/notification_service.dart';
-import '../../core/services/preference_service.dart';
 import '../accounts/accounts_provider.dart';
 import '../transactions/transactions_provider.dart';
 import 'scheduled_payment_model.dart';
@@ -149,11 +148,6 @@ class ScheduledPaymentsNotifier extends StateNotifier<ScheduledPaymentsState> {
   /// Processes all scheduled payments that are due right now.
   Future<int> processDuePayments() async {
     final now = DateTime.now();
-    final isDailyAuto = _ref.read(autoDailyPaymentsProvider);
-    final isMonthlyAuto = _ref.read(autoMonthlyPaymentsProvider);
-    final isAnnualAuto = _ref.read(autoAnnualPaymentsProvider);
-    final isNotifyEnabled = _ref.read(notifyScheduledPaymentsProvider);
-
     int processedCount = 0;
 
     final schedulesData = await DbHelper.getScheduledPayments();
@@ -163,15 +157,7 @@ class ScheduledPaymentsNotifier extends StateNotifier<ScheduledPaymentsState> {
       if (!schedule.isActive) continue;
 
       if (schedule.nextDueAt.isBefore(now) || schedule.nextDueAt.isAtSameMomentAs(now)) {
-        // Determine if auto-deduct is allowed by both schedule and global setting
-        bool canAutoDeduct = schedule.isAutoDeduct;
-        if (schedule.frequency == 'DAILY' && !isDailyAuto) {
-          canAutoDeduct = false;
-        } else if (schedule.frequency == 'MONTHLY' && !isMonthlyAuto) {
-          canAutoDeduct = false;
-        } else if (schedule.frequency == 'ANNUALLY' && !isAnnualAuto) {
-          canAutoDeduct = false;
-        }
+        final canAutoDeduct = schedule.isAutoDeduct;
 
         if (canAutoDeduct) {
           // 1. Post expense transaction automatically
@@ -205,7 +191,7 @@ class ScheduledPaymentsNotifier extends StateNotifier<ScheduledPaymentsState> {
           );
 
           // 3. Send notification
-          if (schedule.notifyOnDeduct && isNotifyEnabled) {
+          if (schedule.notifyOnDeduct) {
             final notifId = schedule.id.hashCode.abs() % 100000;
             await NotificationService().showPaymentProcessedNotification(
               id: notifId,
@@ -250,7 +236,7 @@ class ScheduledPaymentsNotifier extends StateNotifier<ScheduledPaymentsState> {
             null,
           );
 
-          if (isNotifyEnabled) {
+          if (schedule.notifyOnDeduct) {
             final notifId = schedule.id.hashCode.abs() % 100000;
             await NotificationService().showPendingApprovalNotification(
               id: notifId,
