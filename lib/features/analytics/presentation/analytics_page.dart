@@ -29,6 +29,7 @@ class AnalyticsPage extends ConsumerStatefulWidget {
 }
 
 class _AnalyticsPageState extends ConsumerState<AnalyticsPage> {
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   AnalyticsHorizon _selectedHorizon = AnalyticsHorizon.past30Days;
   String _selectedFlow = 'EXPENSE'; // 'EXPENSE' | 'INCOME'
   String _chartViewType = 'DONUT'; // 'DONUT' | 'TREND'
@@ -130,6 +131,7 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage> {
         }
       },
       child: Scaffold(
+        key: _scaffoldKey,
         drawer: const MainDrawer(activeRoute: '/analytics'),
         drawerScrimColor: (isDark ? Colors.black : const Color(0xFF0F172A)).withValues(alpha: 0.45),
         onDrawerChanged: (isOpen) {
@@ -138,15 +140,31 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage> {
           }
         },
         appBar: AppBar(
-          leading: IconButton(
-            icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
-            onPressed: () {
-              if (context.canPop()) {
-                context.pop();
-              } else {
-                context.go('/dashboard');
-              }
-            },
+          leading: Builder(
+            builder: (context) => Padding(
+              padding: const EdgeInsets.only(left: 16.0),
+              child: Center(
+                child: InkWell(
+                  onTap: () => _scaffoldKey.currentState?.openDrawer(),
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: isDark ? const Color(0xFF161C2A) : const Color(0xFFF1F5F9),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+                      ),
+                    ),
+                    child: Icon(
+                      Icons.menu_rounded,
+                      size: 20,
+                      color: isDark ? Colors.white : Colors.black87,
+                    ),
+                  ),
+                ),
+              ),
+            ),
           ),
           title: const Text('Cash Flow Intelligence'),
           actions: [
