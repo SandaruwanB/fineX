@@ -24,16 +24,16 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
       visualType: OnboardingVisualType.cards,
     ),
     OnboardingSlideData(
-      title: 'Clarity over every\nsingle rupee',
+      title: 'Clarity over every\nsingle transaction',
       subtitle:
           'Visualize monthly cash flow, retain surplus, and get actionable category insights to grow your savings.',
       accentColor: const Color(0xFF2563EB),
       visualType: OnboardingVisualType.analytics,
     ),
     OnboardingSlideData(
-      title: 'Private by default.\nReady for tax season.',
+      title: 'Private by default.\nReady for any report.',
       subtitle:
-          'Your financial data never leaves your device. Protected by PIN and biometrics, with one-tap RAMIS tax reports.',
+          'Your financial data never leaves your device. Protected by PIN and biometrics, with exportable financial statements.',
       accentColor: const Color(0xFF7C3AED),
       visualType: OnboardingVisualType.security,
     ),

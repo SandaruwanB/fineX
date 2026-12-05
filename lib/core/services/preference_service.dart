@@ -126,14 +126,14 @@ class PreferenceService {
   }
 
   String get userName =>
-      _prefs.getString(_keyUserName) ?? 'Sandaruwan B.';
+      _prefs.getString(_keyUserName) ?? 'fineX User';
 
   Future<void> setUserName(String name) async {
     await _prefs.setString(_keyUserName, name);
   }
 
   String get userEmail =>
-      _prefs.getString(_keyUserEmail) ?? 'sandaruwan@finex.vault';
+      _prefs.getString(_keyUserEmail) ?? 'Local Offline Vault';
 
   Future<void> setUserEmail(String email) async {
     await _prefs.setString(_keyUserEmail, email);

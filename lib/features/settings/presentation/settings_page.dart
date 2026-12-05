@@ -198,7 +198,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                       controller: nameController,
                       decoration: const InputDecoration(
                         labelText: 'Display Name',
-                        hintText: 'e.g. Sandaruwan B.',
+                        hintText: 'e.g. Alex Morgan',
                         prefixIcon: Icon(Icons.person_outline_rounded, size: 20),
                       ),
                     ),
@@ -209,7 +209,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                       keyboardType: TextInputType.emailAddress,
                       decoration: const InputDecoration(
                         labelText: 'Email Address',
-                        hintText: 'e.g. user@finex.vault',
+                        hintText: 'e.g. alex@example.com',
                         prefixIcon: Icon(Icons.email_outlined, size: 20),
                       ),
                     ),
@@ -680,8 +680,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             _buildSettingCard(isDark, [
               ListTile(
                 leading: _buildSettingIcon(Icons.upload_file_rounded, AppTheme.neonBlue, isDark),
-                title: const Text('Export Encrypted Backup (.zip)', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-                subtitle: const Text('Save database current snapshot archive', style: TextStyle(fontSize: 12)),
+                title: const Text('Export Backup Archive (.zip)', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                subtitle: const Text('Save local database snapshot archive', style: TextStyle(fontSize: 12)),
                 trailing: const Icon(Icons.chevron_right_rounded, size: 20, color: Colors.grey),
                 onTap: () async {
                   final success = await BackupService.exportBackup(context);
@@ -714,6 +714,16 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             _buildSectionTitle('SYSTEM ACTIONS'),
             const SizedBox(height: 10),
             _buildSettingCard(isDark, [
+              ListTile(
+                leading: _buildSettingIcon(Icons.privacy_tip_rounded, AppTheme.neonBlue, isDark),
+                title: const Text('Privacy Policy', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                subtitle: const Text('Offline-first data handling & privacy commitment', style: TextStyle(fontSize: 12)),
+                trailing: const Icon(Icons.chevron_right_rounded, size: 20, color: Colors.grey),
+                onTap: () {
+                  _showPrivacyPolicyModal(context);
+                },
+              ),
+              Divider(height: 1, color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
               ListTile(
                 leading: _buildSettingIcon(Icons.lock_rounded, AppTheme.goldAccent, isDark),
                 title: const Text('Lock App Immediately', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
@@ -1609,6 +1619,85 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             child: const Text('Close'),
           ),
         ],
+      ),
+    );
+  }
+
+  void _showPrivacyPolicyModal(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        decoration: BoxDecoration(
+          color: isDark ? const Color(0xFF101726) : Colors.white,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          border: Border.all(
+            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+          ),
+        ),
+        padding: EdgeInsets.fromLTRB(
+          24,
+          24,
+          24,
+          MediaQuery.of(context).padding.bottom + 24,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.withValues(alpha: 0.3),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 18),
+              const Text(
+                'Privacy Policy',
+                style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900),
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'fineX is built as a 100% offline-first personal finance vault. Your privacy is fundamental to how the app works:',
+                style: TextStyle(fontSize: 13, height: 1.5),
+              ),
+              const SizedBox(height: 14),
+              const Text(
+                '• Local-Only Storage: All accounts, transactions, budgets, and schedules are stored exclusively on your device inside an AES-encrypted SQLCipher database.\n'
+                '• Zero Data Collection: fineX does not collect, transmit, sell, or share your financial records, profile details, or usage analytics with any server or third party.\n'
+                '• Security & Biometrics: Your PIN and database encryption key are stored in your device\'s hardware-backed secure storage. Biometric checks are handled strictly by your OS.\n'
+                '• User-Controlled Exports: Backup archives (.zip) and CSV statements are only created when you explicitly trigger an export and are shared only where you choose.',
+                style: TextStyle(fontSize: 12.5, height: 1.55, color: Colors.grey),
+              ),
+              const SizedBox(height: 22),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.wealthGreen,
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size(double.infinity, 48),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: const Text(
+                    'Got It',
+                    style: TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

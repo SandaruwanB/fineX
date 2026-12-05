@@ -214,7 +214,7 @@ class _TransactionsHistoryPageState extends ConsumerState<TransactionsHistoryPag
             if (targetAcc != null)
               _buildDetailRow('Transfer To', targetAcc.name, isDark),
             if (tx.isTaxDeductible)
-              _buildDetailRow('Tax Classification', 'Deductible Expense (RAMIS)', isDark),
+              _buildDetailRow('Tax Classification', 'Tax Deductible Expense', isDark),
 
             if (tx.splits.isNotEmpty) ...[
               const SizedBox(height: 14),

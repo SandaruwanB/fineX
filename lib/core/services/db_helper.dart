@@ -7,9 +7,56 @@ class DbHelper {
     static Database? _database;
 
     static Future<Database> get database async {
-        if (_database != null) return _database!;
+        if (_database != null) {
+            try {
+                if (_database!.isOpen) {
+                    await _database!.rawQuery('SELECT 1');
+                    return _database!;
+                }
+            } catch (_) {
+                _database = null;
+            }
+        }
         _database = await _initDatabase();
         return _database!;
+    }
+
+    /// Explicitly closes the database connection and releases all file locks.
+    /// Crucial for background isolates (Workmanager) to prevent locking the main UI thread.
+    static Future<void> close() async {
+        if (_database != null) {
+            try {
+                if (_database!.isOpen) {
+                    await _database!.close();
+                }
+            } catch (_) {}
+            _database = null;
+        }
+    }
+
+    static Future<Database> _openEncryptedDatabase(String path, String password) async {
+        return await openDatabase(
+            path,
+            password: password,
+            version: 7,
+            onConfigure: (db) async {
+                // Wait up to 10 seconds for locks to clear instead of throwing SQLiteDatabaseLockedException (code 5)
+                try {
+                    await db.execute('PRAGMA busy_timeout = 10000');
+                } catch (_) {}
+                try {
+                    await db.execute('PRAGMA foreign_keys = ON');
+                } catch (_) {}
+            },
+            onCreate: _onCreate,
+            onUpgrade: _onUpgrade,
+            onOpen: (db) async {
+                // Write-Ahead Logging allows concurrent readers and writers between foreground and background isolates
+                try {
+                    await db.execute('PRAGMA journal_mode = WAL');
+                } catch (_) {}
+            },
+        );
     }
 
     static Future<Database> _initDatabase() async {
@@ -17,68 +64,31 @@ class DbHelper {
         final path = join(dbPath, 'finex.db');
         final encryptionKey = await SecurityKeyService.getDatabaseEncryptionKey();
 
-        try {
-            final db = await openDatabase(
-                path,
-                password: encryptionKey,
-                version: 7,
-                onCreate: _onCreate,
-                onUpgrade: _onUpgrade,
-                onOpen: (db) async {
-                    await db.execute('PRAGMA foreign_keys = ON');
-                },
-            );
-            // Verify access
-            await db.rawQuery('SELECT count(*) FROM sqlite_master');
-            return db;
-        } catch (e) {
-            // If encrypted open fails (e.g. existing plaintext database from before encryption),
-            // attempt transparent rekeying to encrypt existing database
+        // Retry loop for transient lock/busy conditions (e.g. background worker active during app launch)
+        Object? lastError;
+        for (int attempt = 0; attempt < 5; attempt++) {
             try {
-                final plainDb = await openDatabase(
-                    path,
-                    version: 7,
-                    onCreate: _onCreate,
-                    onUpgrade: _onUpgrade,
-                );
-                await plainDb.rawQuery("PRAGMA rekey = '$encryptionKey'");
-                await plainDb.close();
-
-                final encDb = await openDatabase(
-                    path,
-                    password: encryptionKey,
-                    version: 7,
-                    onCreate: _onCreate,
-                    onUpgrade: _onUpgrade,
-                    onOpen: (db) async {
-                        await db.execute('PRAGMA foreign_keys = ON');
-                    },
-                );
-                return encDb;
-            } catch (_) {
-                // If migration fails due to corrupted/mismatched ciphertext, delete and recreate fresh
-                try {
-                    await deleteDatabase(path);
-                } catch (_) {}
-
-                return await openDatabase(
-                    path,
-                    password: encryptionKey,
-                    version: 7,
-                    onCreate: _onCreate,
-                    onUpgrade: _onUpgrade,
-                    onOpen: (db) async {
-                        await db.execute('PRAGMA foreign_keys = ON');
-                    },
-                );
+                final db = await _openEncryptedDatabase(path, encryptionKey);
+                // Verify access
+                await db.rawQuery('SELECT count(*) FROM sqlite_master');
+                return db;
+            } catch (e) {
+                lastError = e;
+                if (attempt < 4) {
+                    // Backoff briefly to allow background worker to finish and release lock
+                    await Future.delayed(Duration(milliseconds: 250 * (attempt + 1)));
+                }
             }
         }
+
+        // If after 5 attempts it still fails, throw the actual underlying error
+        throw lastError ?? Exception('Failed to initialize database after retry attempts');
     }
 
   static Future<void> _onCreate(Database db, int version) async {
     // Accounts Table
     await db.execute('''
-      CREATE TABLE accounts (
+      CREATE TABLE IF NOT EXISTS accounts (
         id TEXT PRIMARY KEY,
         name TEXT NOT NULL,
         balance REAL NOT NULL,
@@ -91,7 +101,7 @@ class DbHelper {
 
     // Categories Table
     await db.execute('''
-      CREATE TABLE categories (
+      CREATE TABLE IF NOT EXISTS categories (
         id TEXT PRIMARY KEY,
         name TEXT NOT NULL,
         icon INTEGER NOT NULL,
@@ -109,7 +119,7 @@ class DbHelper {
 
     // Transactions Table
     await db.execute('''
-      CREATE TABLE transactions (
+      CREATE TABLE IF NOT EXISTS transactions (
         id TEXT PRIMARY KEY,
         flow_direction TEXT NOT NULL,
         transaction_type TEXT NOT NULL,
@@ -130,7 +140,7 @@ class DbHelper {
 
     // Transaction Splits Table
     await db.execute('''
-      CREATE TABLE transaction_splits (
+      CREATE TABLE IF NOT EXISTS transaction_splits (
         id TEXT PRIMARY KEY,
         transaction_id TEXT NOT NULL,
         category_id TEXT NOT NULL,
@@ -144,7 +154,7 @@ class DbHelper {
 
     // Scheduled Payments Table
     await db.execute('''
-      CREATE TABLE scheduled_payments (
+      CREATE TABLE IF NOT EXISTS scheduled_payments (
         id TEXT PRIMARY KEY,
         title TEXT NOT NULL,
         amount REAL NOT NULL,
@@ -169,7 +179,7 @@ class DbHelper {
 
     // Pending Payment Actions Table
     await db.execute('''
-      CREATE TABLE pending_payment_actions (
+      CREATE TABLE IF NOT EXISTS pending_payment_actions (
         id TEXT PRIMARY KEY,
         schedule_id TEXT NOT NULL,
         title TEXT NOT NULL,
@@ -193,7 +203,7 @@ class DbHelper {
 
       // 2. Create transactions table
       await db.execute('''
-        CREATE TABLE transactions (
+        CREATE TABLE IF NOT EXISTS transactions (
           id TEXT PRIMARY KEY,
           flow_direction TEXT NOT NULL,
           transaction_type TEXT NOT NULL,
@@ -214,7 +224,7 @@ class DbHelper {
 
       // 3. Create transaction_splits table
       await db.execute('''
-        CREATE TABLE transaction_splits (
+        CREATE TABLE IF NOT EXISTS transaction_splits (
           id TEXT PRIMARY KEY,
           transaction_id TEXT NOT NULL,
           category_id TEXT NOT NULL,

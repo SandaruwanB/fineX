@@ -16,21 +16,30 @@ class SecurityKeyService {
       return _cachedKey!;
     }
 
-    try {
-      String? key = await _storage.read(key: _dbKeyStorageName);
-      if (key == null || key.isEmpty) {
-        final random = Random.secure();
-        final bytes = List<int>.generate(32, (_) => random.nextInt(256));
-        key = base64UrlEncode(bytes);
+    Object? lastError;
+    for (int attempt = 0; attempt < 2; attempt++) {
+      try {
+        String? key = await _storage.read(key: _dbKeyStorageName);
+        if (key == null || key.isEmpty) {
+          final random = Random.secure();
+          final bytes = List<int>.generate(32, (_) => random.nextInt(256));
+          key = base64UrlEncode(bytes);
 
-        await _storage.write(key: _dbKeyStorageName, value: key);
+          await _storage.write(key: _dbKeyStorageName, value: key);
+        }
+        _cachedKey = key;
+        return key;
+      } catch (e) {
+        lastError = e;
+        if (attempt == 0) {
+          await Future.delayed(const Duration(milliseconds: 150));
+        }
       }
-      _cachedKey = key;
-      return key;
-    } catch (_) {
-      _cachedKey ??= 'finex_secure_hardware_aes_key_2026_production';
-      return _cachedKey!;
     }
+
+    throw StateError(
+      'Unable to access hardware-backed secure storage for database key: $lastError',
+    );
   }
 
   static bool get isEncryptionActive => true;

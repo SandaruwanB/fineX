@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,6 +18,12 @@ class _LockPageState extends ConsumerState<LockPage> with WidgetsBindingObserver
   String _errorMessage = '';
   bool _isAuthenticating = false;
   DateTime? _lastBackPressTime;
+  int _failedAttempts = 0;
+  int _lockoutSecondsRemaining = 0;
+  Timer? _lockoutTimer;
+
+  static const int _maxAttemptsBeforeLockout = 5;
+  static const int _lockoutDurationSeconds = 30;
 
   @override
   void initState() {
@@ -32,6 +39,7 @@ class _LockPageState extends ConsumerState<LockPage> with WidgetsBindingObserver
 
   @override
   void dispose() {
+    _lockoutTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -74,6 +82,7 @@ class _LockPageState extends ConsumerState<LockPage> with WidgetsBindingObserver
   }
 
   void _onKeyPress(String val) {
+    if (_lockoutSecondsRemaining > 0) return;
     if (_enteredPin.length >= 4) return;
 
     setState(() {
@@ -86,6 +95,7 @@ class _LockPageState extends ConsumerState<LockPage> with WidgetsBindingObserver
   }
 
   void _onBackspace() {
+    if (_lockoutSecondsRemaining > 0) return;
     if (_enteredPin.isNotEmpty) {
       setState(() {
         _errorMessage = '';
@@ -94,15 +104,54 @@ class _LockPageState extends ConsumerState<LockPage> with WidgetsBindingObserver
     }
   }
 
+  void _startLockout() {
+    _lockoutTimer?.cancel();
+    setState(() {
+      _lockoutSecondsRemaining = _lockoutDurationSeconds;
+      _errorMessage = 'Too many attempts. Try again in ${_lockoutSecondsRemaining}s.';
+    });
+    _lockoutTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_lockoutSecondsRemaining <= 1) {
+        timer.cancel();
+        setState(() {
+          _lockoutSecondsRemaining = 0;
+          _failedAttempts = 0;
+          _errorMessage = '';
+        });
+      } else {
+        setState(() {
+          _lockoutSecondsRemaining--;
+          _errorMessage = 'Too many attempts. Try again in ${_lockoutSecondsRemaining}s.';
+        });
+      }
+    });
+  }
+
   Future<void> _verifyPin() async {
     final success = await ref
         .read(authProvider.notifier)
         .verifyPin(_enteredPin);
     if (!success) {
-      setState(() {
-        _enteredPin = '';
-        _errorMessage = 'Incorrect PIN. Please try again.';
-      });
+      HapticFeedback.heavyImpact();
+      _failedAttempts++;
+      if (_failedAttempts >= _maxAttemptsBeforeLockout) {
+        setState(() {
+          _enteredPin = '';
+        });
+        _startLockout();
+      } else {
+        final remaining = _maxAttemptsBeforeLockout - _failedAttempts;
+        setState(() {
+          _enteredPin = '';
+          _errorMessage = 'Incorrect PIN. $remaining attempt${remaining == 1 ? '' : 's'} remaining.';
+        });
+      }
+    } else {
+      _failedAttempts = 0;
     }
   }
 
