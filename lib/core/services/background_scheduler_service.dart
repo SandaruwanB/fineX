@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import 'package:workmanager/workmanager.dart';
 import 'db_helper.dart';
 import 'notification_service.dart';
@@ -8,6 +9,7 @@ const String scheduledPaymentsTaskKey = 'com.finex.scheduled_payments_task';
 @pragma('vm:entry-point')
 void callbackDispatcher() {
   Workmanager().executeTask((task, inputData) async {
+    WidgetsFlutterBinding.ensureInitialized();
     try {
       final now = DateTime.now();
       final schedulesData = await DbHelper.getScheduledPayments();
@@ -105,6 +107,8 @@ void callbackDispatcher() {
       return true;
     } catch (_) {
       return false;
+    } finally {
+      await DbHelper.close();
     }
   });
 }
