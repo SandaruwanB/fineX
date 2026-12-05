@@ -9,6 +9,7 @@ import 'package:intl/intl.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/services/preference_service.dart';
 import '../../../core/widgets/main_drawer.dart';
+import '../../../core/widgets/app_bottom_nav_bar.dart';
 import '../../../core/widgets/currency_display.dart';
 import '../../../core/widgets/fade_slide_transition.dart';
 import '../../../core/widgets/drawer_blur_wrapper.dart';
@@ -409,6 +410,7 @@ class _TransactionsHistoryPageState extends ConsumerState<TransactionsHistoryPag
       child: Scaffold(
         key: _scaffoldKey,
         drawer: const MainDrawer(activeRoute: '/transactions'),
+        bottomNavigationBar: const AppBottomNavBar(activeRoute: '/transactions'),
         drawerScrimColor: (isDark ? Colors.black : const Color(0xFF0F172A)).withValues(alpha: 0.45),
         onDrawerChanged: (isOpen) {
           if (_isDrawerOpen != isOpen) {

@@ -7,11 +7,13 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/theme_provider.dart';
 import '../../../core/services/preference_service.dart';
 import '../../../core/widgets/main_drawer.dart';
+import '../../../core/widgets/app_bottom_nav_bar.dart';
 import '../../../core/widgets/currency_display.dart';
 import '../../../core/widgets/fade_slide_transition.dart';
 import '../../../core/widgets/drawer_blur_wrapper.dart';
 import '../../accounts/accounts_provider.dart';
 import '../../categories/categories_provider.dart';
+import '../../scheduled_payments/scheduled_payments_provider.dart';
 import '../../transactions/transactions_provider.dart';
 import '../../transactions/transaction_model.dart';
 import '../../transactions/presentation/add_transaction_modal.dart';
@@ -26,14 +28,11 @@ class DashboardPage extends ConsumerStatefulWidget {
 
 class _DashboardPageState extends ConsumerState<DashboardPage> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
-  Offset _fabPosition = const Offset(-1, -1);
-  bool _isMenuOpen = false;
   bool _isDrawerOpen = false;
   DateTime? _lastBackPressTime;
 
   void _openFastLog({String flow = 'OUTFLOW'}) {
     HapticFeedback.lightImpact();
-    setState(() => _isMenuOpen = false);
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -44,13 +43,19 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
 
   void _openDetailedEntry() {
     HapticFeedback.lightImpact();
-    setState(() => _isMenuOpen = false);
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => const AddTransactionModal(),
     );
+  }
+
+  Future<void> _onRefresh() async {
+    await ref.read(scheduledPaymentsProvider.notifier).processDuePayments();
+    await ref.read(accountsProvider.notifier).loadAccounts();
+    await ref.read(categoriesProvider.notifier).loadCategories();
+    await ref.read(transactionsProvider.notifier).loadTransactions();
   }
 
   void _showTransactionDetail(Transaction tx, AppCategory cat, Account acc, bool isDark) {
@@ -183,10 +188,11 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     final accounts = ref.watch(accountsProvider);
     final transactions = ref.watch(transactionsProvider);
     final categories = ref.watch(categoriesProvider);
+    final scheduledState = ref.watch(scheduledPaymentsProvider);
     final baseCurrency = ref.watch(baseCurrencyProvider);
+    final isPrivacyEnabled = ref.watch(privacyModeProvider);
     final themeMode = ref.watch(themeProvider);
     final isDark = themeMode == ThemeMode.dark;
-    final size = MediaQuery.of(context).size;
 
     // Financial Metrics
     double totalInflow = 0.0;
@@ -269,21 +275,10 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
       }
     }
 
-    if (_fabPosition == const Offset(-1, -1)) {
-      _fabPosition = Offset(
-        (size.width - 72).clamp(16.0, 1000.0),
-        (size.height - 240).clamp(100.0, 2000.0),
-      );
-    }
-
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
-        if (_isMenuOpen) {
-          setState(() => _isMenuOpen = false);
-          return;
-        }
         final now = DateTime.now();
         if (_lastBackPressTime == null || now.difference(_lastBackPressTime!) > const Duration(seconds: 2)) {
           _lastBackPressTime = now;
@@ -314,6 +309,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
       child: Scaffold(
         key: _scaffoldKey,
         drawer: const MainDrawer(activeRoute: '/dashboard'),
+        bottomNavigationBar: const AppBottomNavBar(activeRoute: '/dashboard'),
         drawerScrimColor: (isDark ? Colors.black : const Color(0xFF0F172A)).withValues(alpha: 0.45),
         onDrawerChanged: (isOpen) {
           if (_isDrawerOpen != isOpen) {
@@ -361,12 +357,36 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: isPrivacyEnabled ? 'Show balances' : 'Hide balances',
+            onPressed: () {
+              HapticFeedback.selectionClick();
+              ref.read(privacyModeProvider.notifier).togglePrivacyMode();
+            },
+            icon: Container(
+              padding: const EdgeInsets.all(7),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF161C2A) : const Color(0xFFF1F5F9),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+                ),
+              ),
+              child: Icon(
+                isPrivacyEnabled ? Icons.visibility_off_rounded : Icons.visibility_rounded,
+                size: 18,
+                color: isPrivacyEnabled
+                    ? AppTheme.goldAccent
+                    : (isDark ? Colors.white70 : Colors.black87),
+              ),
+            ),
+          ),
           Container(
-            margin: const EdgeInsets.only(right: 16, left: 4),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            margin: const EdgeInsets.only(right: 16, left: 2),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
               color: isDark ? const Color(0xFF161C2A) : const Color(0xFFF1F5F9),
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(10),
               border: Border.all(
                 color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
               ),
@@ -384,16 +404,27 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
       ),
       body: DrawerBlurWrapper(
         isDrawerOpen: _isDrawerOpen,
-        child: Stack(
-          children: [
-          SafeArea(
+        child: SafeArea(
+          bottom: false,
+          child: RefreshIndicator(
+            color: AppTheme.emeraldGreen,
+            onRefresh: _onRefresh,
             child: SingleChildScrollView(
-              physics: const BouncingScrollPhysics(),
+              physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 16.0),
+                padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 14.0),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // Pending Scheduled Payments Alert Banner
+                    if (scheduledState.pendingActions.isNotEmpty) ...[
+                      FadeSlideTransition(
+                        delay: Duration.zero,
+                        child: _buildPendingPaymentsBanner(isDark, scheduledState.pendingActions.length),
+                      ),
+                      const SizedBox(height: 14),
+                    ],
+
                     // Wealth Hub Hero: Net Worth with Integrated Sparkline Curve
                     FadeSlideTransition(
                       delay: Duration.zero,
@@ -406,14 +437,21 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                         sparklineSpots,
                       ),
                     ),
+                    const SizedBox(height: 16),
+
+                    // Quick Action Pill Row
+                    FadeSlideTransition(
+                      delay: const Duration(milliseconds: 40),
+                      child: _buildQuickActionsRow(isDark),
+                    ),
                     const SizedBox(height: 20),
 
                     // Executive Summary Dual Cards (Liquidity + Cash Flow)
                     FadeSlideTransition(
-                      delay: const Duration(milliseconds: 60),
+                      delay: const Duration(milliseconds: 80),
                       child: _buildExecutiveMetricsRow(isDark, liquidTotal, liabilityTotal, totalInflow, totalOutflow, netCashFlow, savingsRate),
                     ),
-                    const SizedBox(height: 28),
+                    const SizedBox(height: 26),
 
                     // Accounts Section Header & Carousel
                     FadeSlideTransition(
@@ -425,22 +463,25 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               const Text(
-                                'PORTFOLIO ACCOUNTS',
+                                'Accounts',
                                 style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: 1.2,
-                                  color: Colors.grey,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -0.3,
                                 ),
                               ),
                               InkWell(
+                                borderRadius: BorderRadius.circular(8),
                                 onTap: () => context.go('/accounts'),
-                                child: const Text(
-                                  'Manage Deck →',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: AppTheme.emeraldGreen,
-                                    fontWeight: FontWeight.w800,
+                                child: const Padding(
+                                  padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                                  child: Text(
+                                    'Manage →',
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      color: AppTheme.emeraldGreen,
+                                      fontWeight: FontWeight.w700,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -451,11 +492,11 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 28),
+                    const SizedBox(height: 26),
 
-                    // Enterprise Feed Header & List
+                    // Recent Activity Header & List
                     FadeSlideTransition(
-                      delay: const Duration(milliseconds: 180),
+                      delay: const Duration(milliseconds: 160),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -463,22 +504,25 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               const Text(
-                                'ENTERPRISE ACTIVITY FEED',
+                                'Recent Activity',
                                 style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: 1.2,
-                                  color: Colors.grey,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -0.3,
                                 ),
                               ),
                               InkWell(
+                                borderRadius: BorderRadius.circular(8),
                                 onTap: () => context.go('/transactions'),
-                                child: const Text(
-                                  'Full Ledger',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: Colors.grey,
-                                    fontWeight: FontWeight.w700,
+                                child: const Padding(
+                                  padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                                  child: Text(
+                                    'See All →',
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      color: Colors.grey,
+                                      fontWeight: FontWeight.w700,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -502,7 +546,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                                     const SizedBox(height: 8),
                                     const Text('No transactions recorded yet', style: TextStyle(fontWeight: FontWeight.w700)),
                                     const SizedBox(height: 4),
-                                    const Text('Tap the + button below for rapid 3-second logging', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                                    const Text('Tap Expense, Income, or + below to log in 3 seconds', style: TextStyle(fontSize: 12, color: Colors.grey)),
                                   ],
                                 ),
                               ),
@@ -534,42 +578,210 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                               );
 
                               return Padding(
-                                padding: const EdgeInsets.only(bottom: 8.0),
-                                child: InkWell(
-                                  onTap: () => _showTransactionDetail(tx, cat, acc, isDark),
-                                  borderRadius: BorderRadius.circular(16),
-                                  child: _buildTransactionActivityRow(context, tx, cat, acc, isDark),
+                                padding: const EdgeInsets.only(bottom: 10.0),
+                                child: Dismissible(
+                                  key: ValueKey('dash_tx_${tx.id}'),
+                                  direction: DismissDirection.endToStart,
+                                  background: Container(
+                                    alignment: Alignment.centerRight,
+                                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                                    decoration: BoxDecoration(
+                                      color: AppTheme.dangerRed.withValues(alpha: 0.14),
+                                      borderRadius: BorderRadius.circular(16),
+                                      border: Border.all(color: AppTheme.dangerRed.withValues(alpha: 0.35)),
+                                    ),
+                                    child: const Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          'Delete',
+                                          style: TextStyle(
+                                            color: AppTheme.dangerRed,
+                                            fontWeight: FontWeight.w800,
+                                            fontSize: 12,
+                                          ),
+                                        ),
+                                        SizedBox(width: 6),
+                                        Icon(Icons.delete_outline_rounded, color: AppTheme.dangerRed, size: 20),
+                                      ],
+                                    ),
+                                  ),
+                                  onDismissed: (_) async {
+                                    HapticFeedback.mediumImpact();
+                                    await ref.read(transactionsProvider.notifier).deleteTransaction(tx.id);
+                                    if (context.mounted) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                          content: Text('Deleted "${tx.description ?? cat.name}"'),
+                                          behavior: SnackBarBehavior.floating,
+                                          duration: const Duration(seconds: 2),
+                                        ),
+                                      );
+                                    }
+                                  },
+                                  child: InkWell(
+                                    onTap: () => _showTransactionDetail(tx, cat, acc, isDark),
+                                    borderRadius: BorderRadius.circular(16),
+                                    child: _buildTransactionActivityRow(context, tx, cat, acc, isDark),
+                                  ),
                                 ),
                               );
                             }),
                         ],
                       ),
                     ),
-                    const SizedBox(height: 80),
+                    const SizedBox(height: 24),
                   ],
                 ),
               ),
             ),
           ),
+        ),
+      ),
+    ));
+  }
 
-          // Speed-Dial Modal Backdrop
-          if (_isMenuOpen)
-            GestureDetector(
-              onTap: () => setState(() => _isMenuOpen = false),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                color: Colors.black.withValues(alpha: 0.6),
-                width: double.infinity,
-                height: double.infinity,
+  Widget _buildPendingPaymentsBanner(bool isDark, int count) {
+    return InkWell(
+      onTap: () => context.go('/schedules'),
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: AppTheme.goldAccent.withValues(alpha: isDark ? 0.14 : 0.12),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppTheme.goldAccent.withValues(alpha: 0.4)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: AppTheme.goldAccent.withValues(alpha: 0.2),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.notifications_active_rounded, color: AppTheme.goldAccent, size: 18),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '$count Scheduled Payment${count == 1 ? '' : 's'} Due',
+                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                  ),
+                  const SizedBox(height: 1),
+                  const Text(
+                    'Tap to review and approve or skip',
+                    style: TextStyle(fontSize: 11, color: Colors.grey),
+                  ),
+                ],
               ),
             ),
-
-          // Speed-Dial FAB Menu
-          ..._buildDraggableFabMenu(context, isDark, size),
-        ],
+            const Icon(Icons.chevron_right_rounded, color: AppTheme.goldAccent),
+          ],
+        ),
       ),
-    ),
-    ));
+    );
+  }
+
+  Widget _buildQuickActionsRow(bool isDark) {
+    return Row(
+      children: [
+        Expanded(
+          child: _buildQuickActionChip(
+            icon: Icons.arrow_upward_rounded,
+            label: 'Expense',
+            color: AppTheme.dangerRed,
+            isDark: isDark,
+            onTap: () => _openFastLog(flow: 'OUTFLOW'),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: _buildQuickActionChip(
+            icon: Icons.arrow_downward_rounded,
+            label: 'Income',
+            color: AppTheme.emeraldGreen,
+            isDark: isDark,
+            onTap: () => _openFastLog(flow: 'INFLOW'),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: _buildQuickActionChip(
+            icon: Icons.swap_horiz_rounded,
+            label: 'Transfer',
+            color: AppTheme.electricIndigo,
+            isDark: isDark,
+            onTap: _openDetailedEntry,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: _buildQuickActionChip(
+            icon: Icons.schedule_rounded,
+            label: 'Schedule',
+            color: AppTheme.neonBlue,
+            isDark: isDark,
+            onTap: () {
+              HapticFeedback.selectionClick();
+              context.go('/schedules');
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildQuickActionChip({
+    required IconData icon,
+    required String label,
+    required Color color,
+    required bool isDark,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: isDark ? const Color(0xFF101726) : Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(
+          color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+        ),
+      ),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.14),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, color: color, size: 18),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: isDark ? Colors.white.withValues(alpha: 0.9) : const Color(0xFF1E293B),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   // --- Hero Unit with Integrated Sparkline ---
@@ -703,6 +915,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                 const SizedBox(height: 10),
                 CurrencyDisplay(
                   amount: netWorth,
+                  fitScale: true,
                   style: const TextStyle(
                     fontSize: 34,
                     fontWeight: FontWeight.w900,
@@ -728,15 +941,18 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                             child: const Icon(Icons.account_balance_wallet_rounded, size: 14, color: AppTheme.emeraldGreen),
                           ),
                           const SizedBox(width: 8),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text('Liquid Assets', style: TextStyle(fontSize: 10, color: Colors.grey)),
-                              CurrencyDisplay(
-                                amount: liquid,
-                                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
-                              ),
-                            ],
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text('Liquid Assets', style: TextStyle(fontSize: 10, color: Colors.grey)),
+                                CurrencyDisplay(
+                                  amount: liquid,
+                                  fitScale: true,
+                                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                                ),
+                              ],
+                            ),
                           ),
                         ],
                       ),
@@ -755,15 +971,18 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                             child: const Icon(Icons.credit_card_rounded, size: 14, color: AppTheme.dangerRed),
                           ),
                           const SizedBox(width: 8),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text('Liabilities', style: TextStyle(fontSize: 10, color: Colors.grey)),
-                              CurrencyDisplay(
-                                amount: liability,
-                                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: AppTheme.dangerRed),
-                              ),
-                            ],
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text('Liabilities', style: TextStyle(fontSize: 10, color: Colors.grey)),
+                                CurrencyDisplay(
+                                  amount: liability,
+                                  fitScale: true,
+                                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: AppTheme.dangerRed),
+                                ),
+                              ],
+                            ),
                           ),
                         ],
                       ),
@@ -822,6 +1041,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                 const SizedBox(height: 8),
                 CurrencyDisplay(
                   amount: net,
+                  fitScale: true,
                   style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w900,
@@ -832,10 +1052,28 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                 Row(
                   children: [
                     const Icon(Icons.arrow_downward_rounded, size: 12, color: AppTheme.emeraldGreen),
-                    Text(inflow.toStringAsFixed(0), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700)),
+                    const SizedBox(width: 2),
+                    Flexible(
+                      child: CurrencyDisplay(
+                        amount: inflow,
+                        withSymbol: false,
+                        showSign: false,
+                        fitScale: true,
+                        style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700),
+                      ),
+                    ),
                     const SizedBox(width: 8),
                     const Icon(Icons.arrow_upward_rounded, size: 12, color: AppTheme.dangerRed),
-                    Text(outflow.toStringAsFixed(0), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700)),
+                    const SizedBox(width: 2),
+                    Flexible(
+                      child: CurrencyDisplay(
+                        amount: outflow,
+                        withSymbol: false,
+                        showSign: false,
+                        fitScale: true,
+                        style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700),
+                      ),
+                    ),
                   ],
                 ),
               ],
@@ -871,6 +1109,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                 const SizedBox(height: 8),
                 CurrencyDisplay(
                   amount: liquid,
+                  fitScale: true,
                   style: const TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w900,
@@ -905,60 +1144,67 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
         itemCount: accounts.length,
         itemBuilder: (context, idx) {
           final acc = accounts[idx];
-          return Container(
-            width: 165,
-            margin: const EdgeInsets.only(right: 12),
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF101726) : Colors.white,
+          return Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: InkWell(
+              onTap: () => context.go('/accounts'),
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(
-                        color: acc.color,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        acc.name,
-                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
+              child: Container(
+                width: 165,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: isDark ? const Color(0xFF101726) : Colors.white,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(
+                    color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+                  ),
                 ),
-                Column(
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      acc.type.toUpperCase(),
-                      style: const TextStyle(fontSize: 8, color: Colors.grey, fontWeight: FontWeight.w900, letterSpacing: 0.5),
+                    Row(
+                      children: [
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            color: acc.color,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            acc.name,
+                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 2),
-                    CurrencyDisplay(
-                      amount: acc.balance,
-                      style: TextStyle(
-                        fontWeight: FontWeight.w900,
-                        fontSize: 15,
-                        color: acc.type == 'credit' ? AppTheme.dangerRed : null,
-                      ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          acc.type.toUpperCase(),
+                          style: const TextStyle(fontSize: 8.5, color: Colors.grey, fontWeight: FontWeight.w800, letterSpacing: 0.5),
+                        ),
+                        const SizedBox(height: 2),
+                        CurrencyDisplay(
+                          amount: acc.balance,
+                          fitScale: true,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w900,
+                            fontSize: 15,
+                            color: acc.type == 'credit' ? AppTheme.dangerRed : null,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-              ],
+              ),
             ),
           );
         },
@@ -1061,175 +1307,4 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
       ),
     );
   }
-
-  // --- Speed-Dial Menu ---
-  List<Widget> _buildDraggableFabMenu(BuildContext context, bool isDark, Size screenSize) {
-    if (screenSize.width <= 0 || screenSize.height <= 0) return const [];
-    if (_fabPosition == const Offset(-1, -1)) {
-      _fabPosition = Offset(
-        (screenSize.width - 72).clamp(16.0, 1000.0),
-        (screenSize.height - 240).clamp(100.0, 2000.0),
-      );
-    }
-
-    final showUpward = _fabPosition.dy > screenSize.height / 2;
-
-    final items = [
-      _FabItem(
-        icon: Icons.flash_on_rounded,
-        label: 'Fast 3s Log',
-        color: AppTheme.wealthGreen,
-        onTap: () => _openFastLog(flow: 'OUTFLOW'),
-      ),
-      _FabItem(
-        icon: Icons.add_circle_outline_rounded,
-        label: '+ Income',
-        color: AppTheme.emeraldGreen,
-        onTap: () => _openFastLog(flow: 'INFLOW'),
-      ),
-      _FabItem(
-        icon: Icons.history_rounded,
-        label: 'Transaction History',
-        color: AppTheme.neonBlue,
-        onTap: () {
-          setState(() => _isMenuOpen = false);
-          context.go('/transactions');
-        },
-      ),
-      _FabItem(
-        icon: Icons.edit_calendar_rounded,
-        label: 'Detailed Entry',
-        color: AppTheme.electricIndigo,
-        onTap: _openDetailedEntry,
-      ),
-    ];
-
-    List<Widget> stackChildren = [];
-
-    if (_isMenuOpen) {
-      for (int i = 0; i < items.length; i++) {
-        final item = items[i];
-        final double topOffset = showUpward
-            ? (_fabPosition.dy - 50 - (i * 50)).clamp(60.0, screenSize.height - 100)
-            : (_fabPosition.dy + 68 + (i * 50)).clamp(60.0, screenSize.height - 100);
-
-        final double rightOffset = (screenSize.width - _fabPosition.dx - 56).clamp(8.0, screenSize.width - 80);
-
-        stackChildren.add(
-          Positioned(
-            right: rightOffset,
-            top: topOffset,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF101726) : Colors.white,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
-                    ),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Colors.black26,
-                        blurRadius: 6,
-                        offset: Offset(0, 3),
-                      ),
-                    ],
-                  ),
-                  child: Text(
-                    item.label,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 11,
-                      color: isDark ? Colors.white : Colors.black87,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                FloatingActionButton.small(
-                  heroTag: 'fab-${item.label}',
-                  onPressed: item.onTap,
-                  backgroundColor: item.color,
-                  foregroundColor: Colors.white,
-                  child: Icon(item.icon, size: 18),
-                ),
-                const SizedBox(width: 8),
-              ],
-            ),
-          ),
-        );
-      }
-    }
-
-    stackChildren.add(
-      Positioned(
-        left: _fabPosition.dx.clamp(16.0, (screenSize.width - 72).clamp(16.0, 1000.0)),
-        top: _fabPosition.dy.clamp(kToolbarHeight + 16, (screenSize.height - 90).clamp(60.0, 2000.0)),
-        child: GestureDetector(
-          onPanUpdate: (details) {
-            _updateFabPosition(details.delta, screenSize);
-          },
-          onTap: () {
-            // Direct Fast-Log on tap for 0-friction speed
-            _openFastLog(flow: 'OUTFLOW');
-          },
-          onLongPress: () {
-            HapticFeedback.heavyImpact();
-            setState(() {
-              _isMenuOpen = !_isMenuOpen;
-            });
-          },
-          child: FloatingActionButton(
-            heroTag: 'main-fab',
-            onPressed: null,
-            backgroundColor: AppTheme.wealthGreen,
-            foregroundColor: Colors.white,
-            elevation: 4,
-            child: AnimatedRotation(
-              turns: _isMenuOpen ? 0.125 : 0.0,
-              duration: const Duration(milliseconds: 200),
-              child: const Icon(Icons.add_rounded, size: 30),
-            ),
-          ),
-        ),
-      ),
-    );
-
-    return stackChildren;
-  }
-
-  void _updateFabPosition(Offset delta, Size screenSize) {
-    setState(() {
-      double newX = _fabPosition.dx + delta.dx;
-      double newY = _fabPosition.dy + delta.dy;
-
-      const double padding = 16.0;
-      final double minX = padding;
-      final double maxX = screenSize.width - 56.0 - padding;
-
-      final double minY = kToolbarHeight + padding;
-      final double maxY = screenSize.height - 80.0 - padding;
-
-      _fabPosition = Offset(
-        newX.clamp(minX, maxX),
-        newY.clamp(minY, maxY),
-      );
-    });
-  }
-}
-
-class _FabItem {
-  final IconData icon;
-  final String label;
-  final Color color;
-  final VoidCallback onTap;
-
-  _FabItem({
-    required this.icon,
-    required this.label,
-    required this.color,
-    required this.onTap,
-  });
 }

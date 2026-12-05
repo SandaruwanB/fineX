@@ -64,6 +64,21 @@ final routerNotifierProvider = Provider<RouterNotifier>((ref) {
   return RouterNotifier(ref);
 });
 
+CustomTransitionPage<void> _buildFadePage(GoRouterState state, Widget child) {
+  return CustomTransitionPage<void>(
+    key: state.pageKey,
+    child: child,
+    transitionDuration: const Duration(milliseconds: 160),
+    reverseTransitionDuration: const Duration(milliseconds: 140),
+    transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      return FadeTransition(
+        opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
+        child: child,
+      );
+    },
+  );
+}
+
 final routerProvider = Provider<GoRouter>((ref) {
   final notifier = ref.watch(routerNotifierProvider);
 
@@ -88,35 +103,35 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/lock', builder: (context, state) => const LockPage()),
       GoRoute(
         path: '/dashboard',
-        builder: (context, state) => const DashboardPage(),
+        pageBuilder: (context, state) => _buildFadePage(state, const DashboardPage()),
       ),
       GoRoute(
         path: '/accounts',
-        builder: (context, state) => const AccountsPage(),
+        pageBuilder: (context, state) => _buildFadePage(state, const AccountsPage()),
       ),
       GoRoute(
         path: '/categories',
-        builder: (context, state) => const CategoriesPage(),
+        pageBuilder: (context, state) => _buildFadePage(state, const CategoriesPage()),
       ),
       GoRoute(
         path: '/analytics',
-        builder: (context, state) => const AnalyticsPage(),
+        pageBuilder: (context, state) => _buildFadePage(state, const AnalyticsPage()),
       ),
       GoRoute(
         path: '/transactions',
-        builder: (context, state) => const TransactionsHistoryPage(),
+        pageBuilder: (context, state) => _buildFadePage(state, const TransactionsHistoryPage()),
       ),
       GoRoute(
         path: '/tax',
-        builder: (context, state) => const TransactionsHistoryPage(),
+        pageBuilder: (context, state) => _buildFadePage(state, const TransactionsHistoryPage()),
       ),
       GoRoute(
         path: '/schedules',
-        builder: (context, state) => const ScheduledPaymentsPage(),
+        pageBuilder: (context, state) => _buildFadePage(state, const ScheduledPaymentsPage()),
       ),
       GoRoute(
         path: '/settings',
-        builder: (context, state) => const SettingsPage(),
+        pageBuilder: (context, state) => _buildFadePage(state, const SettingsPage()),
       ),
     ],
   );

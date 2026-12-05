@@ -15,10 +15,14 @@ import 'features/scheduled_payments/scheduled_payments_provider.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Auto-hide Android bottom system navigation bar (retains top status bar)
-  await SystemChrome.setEnabledSystemUIMode(
-    SystemUiMode.manual,
-    overlays: [SystemUiOverlay.top],
+  // Modern Edge-to-Edge system UI (Android 15+ ready)
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  SystemChrome.setSystemUIOverlayStyle(
+    const SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      systemNavigationBarColor: Colors.transparent,
+      systemNavigationBarDividerColor: Colors.transparent,
+    ),
   );
 
   // Pre-initialize SharedPreferences for synchronous provider read
@@ -97,10 +101,7 @@ class _AppLifecycleObserverState extends ConsumerState<AppLifecycleObserver> wit
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      SystemChrome.setEnabledSystemUIMode(
-        SystemUiMode.manual,
-        overlays: [SystemUiOverlay.top],
-      );
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
       // Auto-check any due payments on app resume
       ref.read(scheduledPaymentsProvider.notifier).processDuePayments();
     } else if (state == AppLifecycleState.inactive ||
