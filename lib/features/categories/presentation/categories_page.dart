@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/main_drawer.dart';
+import '../../../core/widgets/app_bottom_nav_bar.dart';
 import '../../../core/widgets/app_components.dart';
 import '../../../core/widgets/currency_display.dart';
 import '../../../core/widgets/fade_slide_transition.dart';
@@ -510,6 +511,7 @@ class _CategoriesPageState extends ConsumerState<CategoriesPage> with SingleTick
       child: Scaffold(
         key: _scaffoldKey,
         drawer: const MainDrawer(activeRoute: '/categories'),
+        bottomNavigationBar: const AppBottomNavBar(activeRoute: '/categories'),
         drawerScrimColor: AppTheme.drawerScrim(isDark),
         onDrawerChanged: (isOpen) {
           if (_isDrawerOpen != isOpen) {

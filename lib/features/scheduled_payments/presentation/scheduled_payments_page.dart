@@ -7,6 +7,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/currency_display.dart';
 import '../../../core/widgets/fade_slide_transition.dart';
 import '../../../core/widgets/main_drawer.dart';
+import '../../../core/widgets/app_bottom_nav_bar.dart';
 import '../../../core/widgets/app_components.dart';
 import '../../accounts/accounts_provider.dart';
 import '../../categories/categories_provider.dart';
@@ -40,6 +41,7 @@ class _ScheduledPaymentsPageState extends ConsumerState<ScheduledPaymentsPage> {
     return Scaffold(
       key: _scaffoldKey,
       drawer: const MainDrawer(activeRoute: '/schedules'),
+      bottomNavigationBar: const AppBottomNavBar(activeRoute: '/schedules'),
       drawerScrimColor: AppTheme.drawerScrim(isDark),
       backgroundColor: AppTheme.bg(isDark),
       appBar: AppBar(

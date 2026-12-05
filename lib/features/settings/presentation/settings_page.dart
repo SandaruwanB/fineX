@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/theme_provider.dart';
 import '../../../core/widgets/main_drawer.dart';
+import '../../../core/widgets/app_bottom_nav_bar.dart';
 import '../../../core/widgets/app_components.dart';
 import '../../../core/widgets/drawer_blur_wrapper.dart';
 import '../../auth/auth_provider.dart';
@@ -341,6 +342,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       child: Scaffold(
         key: _scaffoldKey,
         drawer: const MainDrawer(activeRoute: '/settings'),
+        bottomNavigationBar: const AppBottomNavBar(activeRoute: '/settings'),
         drawerScrimColor: AppTheme.drawerScrim(isDark),
         onDrawerChanged: (isOpen) {
           if (_isDrawerOpen != isOpen) {
