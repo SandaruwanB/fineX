@@ -3,11 +3,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:go_router/go_router.dart';
+import '../../../core/constants/app_icons.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/theme_provider.dart';
 import '../../../core/services/preference_service.dart';
 import '../../../core/widgets/main_drawer.dart';
 import '../../../core/widgets/app_bottom_nav_bar.dart';
+import '../../../core/widgets/app_components.dart';
 import '../../../core/widgets/currency_display.dart';
 import '../../../core/widgets/fade_slide_transition.dart';
 import '../../../core/widgets/drawer_blur_wrapper.dart';
@@ -310,39 +312,14 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
         key: _scaffoldKey,
         drawer: const MainDrawer(activeRoute: '/dashboard'),
         bottomNavigationBar: const AppBottomNavBar(activeRoute: '/dashboard'),
-        drawerScrimColor: (isDark ? Colors.black : const Color(0xFF0F172A)).withValues(alpha: 0.45),
+        drawerScrimColor: AppTheme.drawerScrim(isDark),
         onDrawerChanged: (isOpen) {
           if (_isDrawerOpen != isOpen) {
             setState(() => _isDrawerOpen = isOpen);
           }
         },
         appBar: AppBar(
-        leading: Builder(
-          builder: (context) => Padding(
-            padding: const EdgeInsets.only(left: 16.0),
-            child: Center(
-              child: InkWell(
-                onTap: () => _scaffoldKey.currentState?.openDrawer(),
-                borderRadius: BorderRadius.circular(12),
-                child: Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF161C2A) : const Color(0xFFF1F5F9),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
-                    ),
-                  ),
-                  child: Icon(
-                    Icons.menu_rounded,
-                    size: 20,
-                    color: isDark ? Colors.white : Colors.black87,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
+        leading: AppDrawerMenuButton(scaffoldKey: _scaffoldKey),
         title: Row(
           children: [
             Text(
@@ -366,18 +343,16 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
             icon: Container(
               padding: const EdgeInsets.all(7),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF161C2A) : const Color(0xFFF1F5F9),
+                color: AppTheme.surfaceSecondary(isDark),
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
-                ),
+                border: Border.all(color: AppTheme.border(isDark)),
               ),
               child: Icon(
-                isPrivacyEnabled ? Icons.visibility_off_rounded : Icons.visibility_rounded,
+                isPrivacyEnabled ? AppIcons.privacyHidden : AppIcons.privacyVisible,
                 size: 18,
                 color: isPrivacyEnabled
                     ? AppTheme.goldAccent
-                    : (isDark ? Colors.white70 : Colors.black87),
+                    : AppTheme.textPrimary(isDark),
               ),
             ),
           ),
@@ -385,11 +360,9 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
             margin: const EdgeInsets.only(right: 16, left: 2),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF161C2A) : const Color(0xFFF1F5F9),
+              color: AppTheme.surfaceSecondary(isDark),
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
-              ),
+              border: Border.all(color: AppTheme.border(isDark)),
             ),
             child: Text(
               baseCurrency,
@@ -459,33 +432,10 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              const Text(
-                                'Accounts',
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: -0.3,
-                                ),
-                              ),
-                              InkWell(
-                                borderRadius: BorderRadius.circular(8),
-                                onTap: () => context.go('/accounts'),
-                                child: const Padding(
-                                  padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                                  child: Text(
-                                    'Manage →',
-                                    style: TextStyle(
-                                      fontSize: 12.5,
-                                      color: AppTheme.emeraldGreen,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
+                          AppSectionHeader(
+                            title: 'Accounts',
+                            actionLabel: 'Manage →',
+                            onActionTap: () => context.go('/accounts'),
                           ),
                           const SizedBox(height: 12),
                           _buildAccountsCarousel(accounts, isDark),
@@ -500,33 +450,11 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              const Text(
-                                'Recent Activity',
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: -0.3,
-                                ),
-                              ),
-                              InkWell(
-                                borderRadius: BorderRadius.circular(8),
-                                onTap: () => context.go('/transactions'),
-                                child: const Padding(
-                                  padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                                  child: Text(
-                                    'See All →',
-                                    style: TextStyle(
-                                      fontSize: 12.5,
-                                      color: Colors.grey,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
+                          AppSectionHeader(
+                            title: 'Recent Activity',
+                            actionLabel: 'See All →',
+                            actionColor: AppTheme.textSecondary(isDark),
+                            onActionTap: () => context.go('/transactions'),
                           ),
                           const SizedBox(height: 12),
                           if (transactions.isEmpty)
@@ -691,7 +619,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
       children: [
         Expanded(
           child: _buildQuickActionChip(
-            icon: Icons.arrow_upward_rounded,
+            icon: AppIcons.expense,
             label: 'Expense',
             color: AppTheme.dangerRed,
             isDark: isDark,
@@ -701,7 +629,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
         const SizedBox(width: 10),
         Expanded(
           child: _buildQuickActionChip(
-            icon: Icons.arrow_downward_rounded,
+            icon: AppIcons.income,
             label: 'Income',
             color: AppTheme.emeraldGreen,
             isDark: isDark,
@@ -711,7 +639,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
         const SizedBox(width: 10),
         Expanded(
           child: _buildQuickActionChip(
-            icon: Icons.swap_horiz_rounded,
+            icon: AppIcons.transfer,
             label: 'Transfer',
             color: AppTheme.electricIndigo,
             isDark: isDark,
@@ -721,7 +649,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
         const SizedBox(width: 10),
         Expanded(
           child: _buildQuickActionChip(
-            icon: Icons.schedule_rounded,
+            icon: AppIcons.schedules,
             label: 'Schedule',
             color: AppTheme.neonBlue,
             isDark: isDark,
@@ -742,44 +670,26 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     required bool isDark,
     required VoidCallback onTap,
   }) {
-    return Material(
-      color: isDark ? const Color(0xFF101726) : Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
-        ),
-      ),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.14),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(icon, color: color, size: 18),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: isDark ? Colors.white.withValues(alpha: 0.9) : const Color(0xFF1E293B),
-                ),
-              ),
-            ],
+    return AppSurfaceCard(
+      borderRadius: 16,
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+      onTap: onTap,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AppIconBox(icon: icon, color: color, isCircle: true),
+          const SizedBox(height: 6),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: AppTheme.textPrimary(isDark),
+            ),
           ),
-        ),
+        ],
       ),
     );
   }

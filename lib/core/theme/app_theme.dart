@@ -36,6 +36,21 @@ class AppTheme {
   static const Color darkBorder = Color(0xFF1E293B);
   static const Color darkBorderHighlight = Color(0xFF334155);
 
+  // --- Semantic Theme Helpers (Single Source of Truth) ---
+  static Color bg(bool isDark) => isDark ? darkBg : lightBg;
+  static Color surface(bool isDark) => isDark ? darkSurface : lightSurface;
+  static Color surfaceSecondary(bool isDark) =>
+      isDark ? darkSurfaceSecondary : lightSurfaceSecondary;
+  static Color border(bool isDark) => isDark ? darkBorder : lightBorder;
+  static Color textPrimary(bool isDark) =>
+      isDark ? darkTextPrimary : lightTextPrimary;
+  static Color textSecondary(bool isDark) =>
+      isDark ? darkTextSecondary : lightTextSecondary;
+  static Color accentPrimary(bool isDark) =>
+      isDark ? emeraldGreen : wealthGreen;
+  static Color drawerScrim(bool isDark) =>
+      (isDark ? Colors.black : lightPrimary).withValues(alpha: 0.45);
+
   // --- Executive Gradients ---
   static const LinearGradient wealthEmeraldGradient = LinearGradient(
     colors: [Color(0xFF059669), Color(0xFF047857), Color(0xFF064E3B)],

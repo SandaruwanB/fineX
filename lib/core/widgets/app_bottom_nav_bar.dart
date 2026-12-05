@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
+import '../constants/app_icons.dart';
 import '../theme/app_theme.dart';
 import '../../features/transactions/presentation/fast_log_modal.dart';
 import '../../features/transactions/presentation/add_transaction_modal.dart';
@@ -44,10 +45,10 @@ class AppBottomNavBar extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF0E1420) : Colors.white,
+        color: AppTheme.surface(isDark),
         border: Border(
           top: BorderSide(
-            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+            color: AppTheme.border(isDark),
             width: 0.8,
           ),
         ),
@@ -69,14 +70,14 @@ class AppBottomNavBar extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
           _NavItem(
-            icon: Icons.grid_view_rounded,
+            icon: AppIcons.dashboard,
             label: 'Home',
             isActive: activeRoute == '/dashboard',
             isDark: isDark,
             onTap: () => _navigate(context, '/dashboard'),
           ),
           _NavItem(
-            icon: Icons.account_balance_wallet_rounded,
+            icon: AppIcons.accounts,
             label: 'Accounts',
             isActive: activeRoute == '/accounts',
             isDark: isDark,
@@ -103,7 +104,7 @@ class AppBottomNavBar extends StatelessWidget {
                   ],
                 ),
                 child: const Icon(
-                  Icons.add_rounded,
+                  AppIcons.add,
                   color: Colors.white,
                   size: 26,
                 ),
@@ -111,14 +112,14 @@ class AppBottomNavBar extends StatelessWidget {
             ),
           ),
           _NavItem(
-            icon: Icons.pie_chart_rounded,
+            icon: AppIcons.analytics,
             label: 'Analytics',
             isActive: activeRoute == '/analytics',
             isDark: isDark,
             onTap: () => _navigate(context, '/analytics'),
           ),
           _NavItem(
-            icon: Icons.receipt_long_rounded,
+            icon: AppIcons.history,
             label: 'History',
             isActive: activeRoute == '/transactions' || activeRoute == '/tax',
             isDark: isDark,
@@ -147,8 +148,8 @@ class _NavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final activeColor = isDark ? AppTheme.emeraldGreen : AppTheme.wealthGreen;
-    final inactiveColor = isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8);
+    final activeColor = AppTheme.accentPrimary(isDark);
+    final inactiveColor = AppTheme.textSecondary(isDark);
 
     return Expanded(
       child: InkWell(

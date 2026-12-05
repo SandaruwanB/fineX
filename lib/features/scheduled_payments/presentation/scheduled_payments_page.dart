@@ -7,6 +7,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/currency_display.dart';
 import '../../../core/widgets/fade_slide_transition.dart';
 import '../../../core/widgets/main_drawer.dart';
+import '../../../core/widgets/app_components.dart';
 import '../../accounts/accounts_provider.dart';
 import '../../categories/categories_provider.dart';
 import '../scheduled_payment_model.dart';
@@ -39,35 +40,10 @@ class _ScheduledPaymentsPageState extends ConsumerState<ScheduledPaymentsPage> {
     return Scaffold(
       key: _scaffoldKey,
       drawer: const MainDrawer(activeRoute: '/schedules'),
-      drawerScrimColor: (isDark ? Colors.black : const Color(0xFF0F172A)).withValues(alpha: 0.45),
-      backgroundColor: isDark ? AppTheme.darkBg : AppTheme.lightBg,
+      drawerScrimColor: AppTheme.drawerScrim(isDark),
+      backgroundColor: AppTheme.bg(isDark),
       appBar: AppBar(
-        leading: Builder(
-          builder: (context) => Padding(
-            padding: const EdgeInsets.only(left: 16.0),
-            child: Center(
-              child: InkWell(
-                onTap: () => _scaffoldKey.currentState?.openDrawer(),
-                borderRadius: BorderRadius.circular(12),
-                child: Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF161C2A) : const Color(0xFFF1F5F9),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
-                    ),
-                  ),
-                  child: Icon(
-                    Icons.menu_rounded,
-                    size: 20,
-                    color: isDark ? Colors.white : Colors.black87,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
+        leading: AppDrawerMenuButton(scaffoldKey: _scaffoldKey),
         title: Text(
           'Payment Schedules',
           style: TextStyle(

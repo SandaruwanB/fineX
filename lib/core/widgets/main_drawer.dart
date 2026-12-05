@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../constants/app_icons.dart';
 import '../theme/app_theme.dart';
 import '../theme/theme_provider.dart';
 import '../../features/auth/auth_provider.dart';
@@ -21,7 +22,7 @@ class MainDrawer extends ConsumerWidget {
         final userProfile = ref.watch(userProfileProvider);
 
         return Drawer(
-            backgroundColor: isDark ? const Color(0xFF0D121F) : const Color(0xFFF8FAFC),
+            backgroundColor: AppTheme.bg(isDark),
             child: Column(
                 children: [
                     // Premium Executive Profile Header
@@ -170,28 +171,28 @@ class MainDrawer extends ConsumerWidget {
                                 const SizedBox(height: 6),
                                 _buildDrawerItem(
                                     context: context,
-                                    icon: Icons.grid_view_rounded,
+                                    icon: AppIcons.dashboard,
                                     title: 'Dashboard',
                                     route: '/dashboard',
                                     isActive: activeRoute == '/dashboard',
                                 ),
                                 _buildDrawerItem(
                                     context: context,
-                                    icon: Icons.account_balance_wallet_rounded,
+                                    icon: AppIcons.accounts,
                                     title: 'Manage Accounts',
                                     route: '/accounts',
                                     isActive: activeRoute == '/accounts',
                                 ),
                                 _buildDrawerItem(
                                     context: context,
-                                    icon: Icons.category_rounded,
+                                    icon: AppIcons.categories,
                                     title: 'Categories',
                                     route: '/categories',
                                     isActive: activeRoute == '/categories',
                                 ),
                                 _buildDrawerItem(
                                     context: context,
-                                    icon: Icons.schedule_rounded,
+                                    icon: AppIcons.schedules,
                                     title: 'Scheduled Payments',
                                     route: '/schedules',
                                     isActive: activeRoute == '/schedules',
@@ -202,14 +203,14 @@ class MainDrawer extends ConsumerWidget {
                                 const SizedBox(height: 6),
                                 _buildDrawerItem(
                                     context: context,
-                                    icon: Icons.query_stats_rounded,
+                                    icon: AppIcons.analytics,
                                     title: 'Cash Flow Analytics',
                                     route: '/analytics',
                                     isActive: activeRoute == '/analytics',
                                 ),
                                 _buildDrawerItem(
                                     context: context,
-                                    icon: Icons.history_rounded,
+                                    icon: AppIcons.history,
                                     title: 'Transaction History',
                                     route: '/transactions',
                                     isActive: activeRoute == '/transactions' || activeRoute == '/tax',
@@ -220,7 +221,7 @@ class MainDrawer extends ConsumerWidget {
                                 const SizedBox(height: 6),
                                 _buildDrawerItem(
                                     context: context,
-                                    icon: Icons.settings_rounded,
+                                    icon: AppIcons.settings,
                                     title: 'Settings',
                                     route: '/settings',
                                     isActive: activeRoute == '/settings',
@@ -232,10 +233,10 @@ class MainDrawer extends ConsumerWidget {
                                     margin: const EdgeInsets.symmetric(vertical: 4),
                                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                                     decoration: BoxDecoration(
-                                        color: isDark ? const Color(0xFF131A29) : Colors.white,
+                                        color: AppTheme.surface(isDark),
                                         borderRadius: BorderRadius.circular(14),
                                         border: Border.all(
-                                            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+                                            color: AppTheme.border(isDark),
                                         ),
                                     ),
                                     child: Row(
@@ -247,7 +248,7 @@ class MainDrawer extends ConsumerWidget {
                                                     borderRadius: BorderRadius.circular(10),
                                                 ),
                                                 child: Icon(
-                                                    isDark ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
+                                                    isDark ? AppIcons.darkMode : AppIcons.lightMode,
                                                     size: 18,
                                                     color: isDark ? AppTheme.emeraldGreen : AppTheme.lightPrimary,
                                                 ),
@@ -286,11 +287,11 @@ class MainDrawer extends ConsumerWidget {
                                 children: [
                                     // Security Lock Card
                                     Material(
-                                        color: isDark ? const Color(0xFF131A29) : Colors.white,
+                                        color: AppTheme.surface(isDark),
                                         shape: RoundedRectangleBorder(
                                             borderRadius: BorderRadius.circular(14),
                                             side: BorderSide(
-                                                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+                                                color: AppTheme.border(isDark),
                                             ),
                                         ),
                                         child: InkWell(

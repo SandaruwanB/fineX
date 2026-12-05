@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/theme_provider.dart';
 import '../../../core/widgets/main_drawer.dart';
+import '../../../core/widgets/app_components.dart';
 import '../../../core/widgets/drawer_blur_wrapper.dart';
 import '../../auth/auth_provider.dart';
 import '../../../core/services/local_auth_service.dart';
@@ -340,39 +341,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       child: Scaffold(
         key: _scaffoldKey,
         drawer: const MainDrawer(activeRoute: '/settings'),
-        drawerScrimColor: (isDark ? Colors.black : const Color(0xFF0F172A)).withValues(alpha: 0.45),
+        drawerScrimColor: AppTheme.drawerScrim(isDark),
         onDrawerChanged: (isOpen) {
           if (_isDrawerOpen != isOpen) {
             setState(() => _isDrawerOpen = isOpen);
           }
         },
         appBar: AppBar(
-          leading: Builder(
-            builder: (context) => Padding(
-              padding: const EdgeInsets.only(left: 16.0),
-              child: Center(
-                child: InkWell(
-                  onTap: () => _scaffoldKey.currentState?.openDrawer(),
-                  borderRadius: BorderRadius.circular(12),
-                  child: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF161C2A) : const Color(0xFFF1F5F9),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
-                      ),
-                    ),
-                    child: Icon(
-                      Icons.menu_rounded,
-                      size: 20,
-                      color: isDark ? Colors.white : Colors.black87,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
+          leading: AppDrawerMenuButton(scaffoldKey: _scaffoldKey),
           title: const Text('Settings'),
         ),
       body: DrawerBlurWrapper(
@@ -767,29 +743,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   }
 
   Widget _buildSettingIcon(IconData icon, Color color, bool isDark) {
-    return Container(
-      padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Icon(icon, color: color, size: 18),
-    );
+    return AppIconBox(icon: icon, color: color);
   }
 
   Widget _buildSettingCard(bool isDark, List<Widget> children) {
-    return Material(
-      color: isDark ? const Color(0xFF161C2A) : Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(
-          color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
-        ),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        children: children,
-      ),
+    return AppSurfaceCard(
+      child: Column(children: children),
     );
   }
 
