@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/responsive_layout.dart';
 import '../auth_provider.dart';
 import '../../../core/services/local_auth_service.dart';
 
@@ -90,152 +91,166 @@ class _PinSetupPageState extends ConsumerState<PinSetupPage> {
 
     return Scaffold(
       body: SafeArea(
-        child: Column(
-          children: [
-            const Spacer(flex: 1),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final isCompactHeight = constraints.maxHeight < 640;
+            final keySize = isCompactHeight ? 62.0 : 76.0;
+            final keyGap = isCompactHeight ? 10.0 : 16.0;
+
+            return ResponsiveScrollView(
+              maxWidth: AppBreakpoints.maxFormWidth,
               child: Column(
                 children: [
+                  const Spacer(flex: 1),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                    child: Column(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: AppTheme.emeraldGreen.withValues(alpha: 0.1),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.lock_outline_rounded,
+                            color: AppTheme.emeraldGreen,
+                            size: 32,
+                          ),
+                        ),
+                        SizedBox(height: isCompactHeight ? 14 : 24),
+                        Text(
+                          title,
+                          style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                            fontSize: isCompactHeight ? 24 : 28,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          subtitle,
+                          textAlign: TextAlign.center,
+                          style: Theme.of(
+                            context,
+                          ).textTheme.bodyMedium?.copyWith(fontSize: 14),
+                        ),
+                      ],
+                    ),
+                  ),
+                  SizedBox(height: isCompactHeight ? 20 : 36),
+
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: List.generate(4, (index) {
+                      final isFilled = index < currentInput.length;
+                      return AnimatedContainer(
+                        duration: const Duration(milliseconds: 150),
+                        margin: const EdgeInsets.symmetric(horizontal: 12),
+                        width: 16,
+                        height: 16,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: isFilled
+                              ? AppTheme.emeraldGreen
+                              : Theme.of(context).colorScheme.outlineVariant,
+                          border: Border.all(
+                            color: isFilled
+                                ? AppTheme.emeraldGreen
+                                : Theme.of(context).colorScheme.outline.withValues(alpha: 0.3),
+                            width: 2,
+                          ),
+                        ),
+                      );
+                    }),
+                  ),
+
                   Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: AppTheme.emeraldGreen.withValues(alpha: 0.1),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.lock_outline_rounded,
-                      color: AppTheme.emeraldGreen,
-                      size: 32,
-                    ),
+                    height: 38,
+                    alignment: Alignment.center,
+                    child: _errorMessage.isNotEmpty
+                        ? Text(
+                            _errorMessage,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: AppTheme.dangerRed,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          )
+                        : null,
                   ),
-                  const SizedBox(height: 24),
-                  Text(
-                    title,
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontSize: 28,
-                      fontWeight: FontWeight.w800,
+                  const Spacer(flex: 1),
+
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 24, left: 24, right: 24),
+                    child: Column(
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                          children: [_buildKey('1', keySize), _buildKey('2', keySize), _buildKey('3', keySize)],
+                        ),
+                        SizedBox(height: keyGap),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                          children: [_buildKey('4', keySize), _buildKey('5', keySize), _buildKey('6', keySize)],
+                        ),
+                        SizedBox(height: keyGap),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                          children: [_buildKey('7', keySize), _buildKey('8', keySize), _buildKey('9', keySize)],
+                        ),
+                        SizedBox(height: keyGap),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                          children: [
+                            _isConfirming
+                                ? _buildActionButton(
+                                    icon: Icons.arrow_back_rounded,
+                                    size: keySize,
+                                    onPressed: () {
+                                      setState(() {
+                                        _isConfirming = false;
+                                        _confirmPin = '';
+                                        _pin = '';
+                                      });
+                                    },
+                                  )
+                                : SizedBox(width: keySize, height: keySize),
+                            _buildKey('0', keySize),
+                            _buildActionButton(
+                              icon: Icons.backspace_outlined,
+                              size: keySize,
+                              onPressed: _onBackspace,
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    subtitle,
-                    textAlign: TextAlign.center,
-                    style: Theme.of(
-                      context,
-                    ).textTheme.bodyMedium?.copyWith(fontSize: 14),
                   ),
                 ],
               ),
-            ),
-            const SizedBox(height: 40),
-
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(4, (index) {
-                final isFilled = index < currentInput.length;
-                return AnimatedContainer(
-                  duration: const Duration(milliseconds: 150),
-                  margin: const EdgeInsets.symmetric(horizontal: 12),
-                  width: 16,
-                  height: 16,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: isFilled
-                        ? AppTheme.emeraldGreen
-                        : Theme.of(context).colorScheme.outlineVariant,
-                    border: Border.all(
-                      color: isFilled
-                          ? AppTheme.emeraldGreen
-                          : Theme.of(context).colorScheme.outline.withValues(alpha: 0.3),
-                      width: 2,
-                    ),
-                  ),
-                );
-              }),
-            ),
-
-            Container(
-              height: 40,
-              alignment: Alignment.center,
-              child: _errorMessage.isNotEmpty
-                  ? Text(
-                      _errorMessage,
-                      style: const TextStyle(
-                        color: AppTheme.dangerRed,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    )
-                  : null,
-            ),
-            const Spacer(flex: 1),
-
-            Padding(
-              padding: const EdgeInsets.only(bottom: 24, left: 32, right: 32),
-              child: Column(
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: [_buildKey('1'), _buildKey('2'), _buildKey('3')],
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: [_buildKey('4'), _buildKey('5'), _buildKey('6')],
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: [_buildKey('7'), _buildKey('8'), _buildKey('9')],
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: [
-                      _isConfirming
-                          ? _buildActionButton(
-                              icon: Icons.arrow_back_rounded,
-                              onPressed: () {
-                                setState(() {
-                                  _isConfirming = false;
-                                  _confirmPin = '';
-                                  _pin = '';
-                                });
-                              },
-                            )
-                          : const SizedBox(width: 80, height: 80),
-                      _buildKey('0'),
-                      _buildActionButton(
-                        icon: Icons.backspace_outlined,
-                        onPressed: _onBackspace,
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
+            );
+          },
         ),
       ),
     );
   }
 
-  Widget _buildKey(String value) {
+  Widget _buildKey(String value, double size) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return GestureDetector(
       onTap: () => _onKeyPress(value),
       child: Container(
-        width: 80,
-        height: 80,
+        width: size,
+        height: size,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+          color: AppTheme.surfaceSecondary(isDark),
           shape: BoxShape.circle,
         ),
         child: Text(
           value,
           style: Theme.of(context).textTheme.titleLarge?.copyWith(
-            fontSize: 26,
+            fontSize: size * 0.34,
             fontWeight: FontWeight.bold,
           ),
         ),
@@ -245,14 +260,15 @@ class _PinSetupPageState extends ConsumerState<PinSetupPage> {
 
   Widget _buildActionButton({
     required IconData icon,
+    required double size,
     required VoidCallback onPressed,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return GestureDetector(
       onTap: onPressed,
       child: Container(
-        width: 80,
-        height: 80,
+        width: size,
+        height: size,
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: isDark ? const Color(0xFF0F172A) : const Color(0xFFE2E8F0),
@@ -260,7 +276,7 @@ class _PinSetupPageState extends ConsumerState<PinSetupPage> {
         ),
         child: Icon(
           icon,
-          size: 26,
+          size: size * 0.34,
           color: Theme.of(context).colorScheme.onSurface,
         ),
       ),

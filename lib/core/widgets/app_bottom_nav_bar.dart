@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../constants/app_icons.dart';
 import '../theme/app_theme.dart';
+import 'responsive_layout.dart';
 import '../../features/transactions/presentation/fast_log_modal.dart';
 import '../../features/transactions/presentation/add_transaction_modal.dart';
 
@@ -66,9 +67,13 @@ class AppBottomNavBar extends StatelessWidget {
         top: 8,
         bottom: bottomInset > 0 ? bottomInset + 4 : 10,
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: [
+      child: Center(
+        heightFactor: 1.0,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: AppBreakpoints.maxNavWidth),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: [
           _NavItem(
             icon: AppIcons.dashboard,
             label: 'Home',
@@ -126,6 +131,8 @@ class AppBottomNavBar extends StatelessWidget {
             onTap: () => _navigate(context, '/transactions'),
           ),
         ],
+          ),
+        ),
       ),
     );
   }

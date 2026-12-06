@@ -1046,8 +1046,9 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
   // --- Accounts Carousel ---
   Widget _buildAccountsCarousel(List<Account> accounts, bool isDark) {
     if (accounts.isEmpty) return const SizedBox();
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 1.35);
     return SizedBox(
-      height: 105,
+      height: 108 * textScale,
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),

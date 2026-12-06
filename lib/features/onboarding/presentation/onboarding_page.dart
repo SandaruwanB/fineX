@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/responsive_layout.dart';
 import '../../auth/auth_provider.dart';
 
 class OnboardingPage extends ConsumerStatefulWidget {
@@ -68,9 +69,11 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
     final currentSlide = _slides[_currentPage];
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF0F141E) : Colors.white,
+      backgroundColor: AppTheme.bg(isDark),
       body: SafeArea(
-        child: Column(
+        child: ResponsiveCenter(
+          maxWidth: AppBreakpoints.maxFormWidth,
+          child: Column(
           children: [
             // Top Navigation Bar
             Padding(
@@ -135,8 +138,9 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
                 itemCount: _slides.length,
                 itemBuilder: (context, index) {
                   final slide = _slides[index];
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 28.0),
+                  return ResponsiveScrollView(
+                    maxWidth: AppBreakpoints.maxFormWidth,
+                    padding: const EdgeInsets.symmetric(horizontal: 28.0, vertical: 12.0),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
@@ -145,7 +149,8 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
                         // Clean Minimal Visual
                         _buildVisual(slide.visualType, slide.accentColor, isDark),
 
-                        const Spacer(flex: 2),
+                        const SizedBox(height: 24),
+                        const Spacer(flex: 1),
 
                         // Title
                         Text(
@@ -235,6 +240,7 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
               ),
             ),
           ],
+        ),
         ),
       ),
     );

@@ -9,6 +9,7 @@ import '../../../core/widgets/fade_slide_transition.dart';
 import '../../../core/widgets/main_drawer.dart';
 import '../../../core/widgets/app_bottom_nav_bar.dart';
 import '../../../core/widgets/app_components.dart';
+import '../../../core/widgets/responsive_layout.dart';
 import '../../accounts/accounts_provider.dart';
 import '../../categories/categories_provider.dart';
 import '../scheduled_payment_model.dart';
@@ -96,9 +97,11 @@ class _ScheduledPaymentsPageState extends ConsumerState<ScheduledPaymentsPage> {
           style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
         ),
       ),
-      body: RefreshIndicator(
-        onRefresh: () => ref.read(scheduledPaymentsProvider.notifier).loadAll(),
-        child: SingleChildScrollView(
+      body: ResponsiveCenter(
+        maxWidth: AppBreakpoints.maxContentWidth,
+        child: RefreshIndicator(
+          onRefresh: () => ref.read(scheduledPaymentsProvider.notifier).loadAll(),
+          child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
           padding: EdgeInsets.fromLTRB(16, 12, 16, MediaQuery.of(context).padding.bottom + 90),
           child: Column(
@@ -161,6 +164,7 @@ class _ScheduledPaymentsPageState extends ConsumerState<ScheduledPaymentsPage> {
                 }),
             ],
           ),
+        ),
         ),
       ),
     );

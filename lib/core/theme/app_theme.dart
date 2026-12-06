@@ -160,6 +160,9 @@ class AppTheme {
           foregroundColor: wealthGreen,
         ),
       ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        constraints: BoxConstraints(maxWidth: 560),
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: lightSurfaceSecondary,
@@ -231,6 +234,9 @@ class AppTheme {
         style: TextButton.styleFrom(
           foregroundColor: darkPrimary,
         ),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        constraints: BoxConstraints(maxWidth: 560),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
