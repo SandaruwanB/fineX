@@ -502,6 +502,43 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                                 child: Dismissible(
                                   key: ValueKey('dash_tx_${tx.id}'),
                                   direction: DismissDirection.endToStart,
+                                  dismissThresholds: const {
+                                    DismissDirection.endToStart: 0.45,
+                                  },
+                                  confirmDismiss: (_) async {
+                                    HapticFeedback.lightImpact();
+                                    return await showDialog<bool>(
+                                          context: context,
+                                          builder: (dialogCtx) => AlertDialog(
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius: BorderRadius.circular(20),
+                                            ),
+                                            title: const Text(
+                                              'Delete Transaction?',
+                                              style: TextStyle(fontWeight: FontWeight.w800),
+                                            ),
+                                            content: Text(
+                                              'Are you sure you want to delete "${tx.description ?? cat.name}"? Your account balance will be updated automatically.',
+                                            ),
+                                            actions: [
+                                              TextButton(
+                                                onPressed: () => Navigator.pop(dialogCtx, false),
+                                                child: const Text('Cancel'),
+                                              ),
+                                              ElevatedButton(
+                                                onPressed: () => Navigator.pop(dialogCtx, true),
+                                                style: ElevatedButton.styleFrom(
+                                                  backgroundColor: AppTheme.dangerRed,
+                                                  foregroundColor: Colors.white,
+                                                  minimumSize: const Size(84, 42),
+                                                ),
+                                                child: const Text('Delete'),
+                                              ),
+                                            ],
+                                          ),
+                                        ) ??
+                                        false;
+                                  },
                                   background: Container(
                                     alignment: Alignment.centerRight,
                                     padding: const EdgeInsets.symmetric(horizontal: 20),
