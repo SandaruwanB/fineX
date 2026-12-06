@@ -9,7 +9,13 @@ class DbHelper {
 
     static Future<Database> get database async {
         if (_database != null && _database!.isOpen) {
-            return _database!;
+            try {
+                // Verify native handle wasn't closed by another isolate or hot-restart
+                await _database!.rawQuery('SELECT 1');
+                return _database!;
+            } catch (_) {
+                _database = null;
+            }
         }
         // Coalesce concurrent callers so openDatabase is never invoked in parallel
         _initFuture ??= _initDatabase().then((db) {

@@ -107,8 +107,6 @@ void callbackDispatcher() {
       return true;
     } catch (_) {
       return false;
-    } finally {
-      await DbHelper.close();
     }
   });
 }
