@@ -67,10 +67,12 @@ class TransactionsNotifier extends StateNotifier<List<Transaction>> {
   }
 
   Future<void> deleteTransaction(String id) async {
-    await DbHelper.deleteTransactionWithReconciliation(id);
-    
-    await loadTransactions();
+    // Optimistically remove synchronously so Dismissible widgets leave the tree immediately
+    state = state.where((tx) => tx.id != id).toList();
 
+    await DbHelper.deleteTransactionWithReconciliation(id);
+
+    await loadTransactions();
     await _ref.read(accountsProvider.notifier).loadAccounts();
   }
 
