@@ -144,7 +144,7 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage> {
         },
         appBar: AppBar(
           leading: AppDrawerMenuButton(scaffoldKey: _scaffoldKey),
-          title: const Text('Cash Flow Intelligence'),
+          title: const Text('Analytics'),
           actions: [
             IconButton(
               icon: Icon(_chartViewType == 'DONUT' ? Icons.bar_chart_rounded : Icons.pie_chart_outline_rounded),

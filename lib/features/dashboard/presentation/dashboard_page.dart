@@ -196,19 +196,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     final themeMode = ref.watch(themeProvider);
     final isDark = themeMode == ThemeMode.dark;
 
-    // Financial Metrics
-    double totalInflow = 0.0;
-    double totalOutflow = 0.0;
-    for (var tx in transactions) {
-      if (tx.flowDirection == 'INFLOW') {
-        totalInflow += tx.amount;
-      } else if (tx.flowDirection == 'OUTFLOW') {
-        totalOutflow += tx.amount;
-      }
-    }
-    final netCashFlow = totalInflow - totalOutflow;
-    final savingsRate = totalInflow > 0 ? ((totalInflow - totalOutflow) / totalInflow * 100) : 0.0;
-
+    // Account Balances
     double liquidTotal = 0.0;
     double liabilityTotal = 0.0;
     for (var acc in accounts) {
@@ -419,10 +407,14 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                     ),
                     const SizedBox(height: 20),
 
-                    // Executive Summary Dual Cards (Liquidity + Cash Flow)
+                    // This Month Summary (Income & Spent)
                     FadeSlideTransition(
                       delay: const Duration(milliseconds: 80),
-                      child: _buildExecutiveMetricsRow(isDark, liquidTotal, liabilityTotal, totalInflow, totalOutflow, netCashFlow, savingsRate),
+                      child: _buildMonthlySummaryRow(
+                        isDark,
+                        thisMonthInflow,
+                        thisMonthOutflow,
+                      ),
                     ),
                     const SizedBox(height: 26),
 
@@ -790,13 +782,12 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
-                      'TOTAL NET WORTH',
+                    Text(
+                      'Total Balance',
                       style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 1.2,
-                        color: Colors.grey,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.textSecondary(isDark),
                       ),
                     ),
                     Container(
@@ -855,7 +846,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text('Liquid Assets', style: TextStyle(fontSize: 10, color: Colors.grey)),
+                                const Text('Cash & Bank', style: TextStyle(fontSize: 10.5, color: Colors.grey)),
                                 CurrencyDisplay(
                                   amount: liquid,
                                   fitScale: true,
@@ -885,7 +876,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text('Liabilities', style: TextStyle(fontSize: 10, color: Colors.grey)),
+                                const Text('Credit & Debt', style: TextStyle(fontSize: 10.5, color: Colors.grey)),
                                 CurrencyDisplay(
                                   amount: liability,
                                   fitScale: true,
@@ -907,84 +898,65 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     );
   }
 
-  // --- Executive Metrics (Liquidity & Cash Flow Dual Row) ---
-  Widget _buildExecutiveMetricsRow(
+  // --- Simple Monthly Summary (Income & Spent) ---
+  Widget _buildMonthlySummaryRow(
     bool isDark,
-    double liquid,
-    double liability,
-    double inflow,
-    double outflow,
-    double net,
-    double savingsRate,
+    double monthInflow,
+    double monthOutflow,
   ) {
-    final rateColor = net >= 0 ? AppTheme.emeraldGreen : AppTheme.dangerRed;
+    final spendRatio = monthInflow > 0
+        ? (monthOutflow / monthInflow).clamp(0.0, 1.0)
+        : (monthOutflow > 0 ? 1.0 : 0.0);
 
     return Row(
       children: [
-        // Cash Flow Card
+        // Income Card
         Expanded(
-          child: Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF101726) : Colors.white,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(
-                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
-              ),
-            ),
+          child: AppSurfaceCard(
+            padding: const EdgeInsets.all(16),
+            onTap: () => context.go('/analytics'),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
-                      'NET CASH FLOW',
-                      style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: Colors.grey, letterSpacing: 0.8),
-                    ),
-                    Text(
-                      '${savingsRate.toStringAsFixed(0)}%',
-                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: rateColor),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                CurrencyDisplay(
-                  amount: net,
-                  fitScale: true,
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w900,
-                    color: net >= 0 ? AppTheme.emeraldGreen : AppTheme.dangerRed,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    const Icon(Icons.arrow_downward_rounded, size: 12, color: AppTheme.emeraldGreen),
-                    const SizedBox(width: 2),
-                    Flexible(
-                      child: CurrencyDisplay(
-                        amount: inflow,
-                        withSymbol: false,
-                        showSign: false,
-                        fitScale: true,
-                        style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700),
-                      ),
+                    const AppIconBox(
+                      icon: AppIcons.income,
+                      color: AppTheme.emeraldGreen,
+                      size: 15,
+                      padding: 6,
+                      isCircle: true,
                     ),
                     const SizedBox(width: 8),
-                    const Icon(Icons.arrow_upward_rounded, size: 12, color: AppTheme.dangerRed),
-                    const SizedBox(width: 2),
-                    Flexible(
-                      child: CurrencyDisplay(
-                        amount: outflow,
-                        withSymbol: false,
-                        showSign: false,
-                        fitScale: true,
-                        style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700),
+                    Expanded(
+                      child: Text(
+                        'Income',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.textSecondary(isDark),
+                        ),
                       ),
                     ),
                   ],
+                ),
+                const SizedBox(height: 10),
+                CurrencyDisplay(
+                  amount: monthInflow,
+                  fitScale: true,
+                  style: const TextStyle(
+                    fontSize: 19,
+                    fontWeight: FontWeight.w900,
+                    color: AppTheme.emeraldGreen,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'This month',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    color: AppTheme.textSecondary(isDark),
+                  ),
                 ),
               ],
             ),
@@ -992,47 +964,54 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
         ),
         const SizedBox(width: 12),
 
-        // Total Liquidity Ratio Card
+        // Spent Card
         Expanded(
-          child: Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF101726) : Colors.white,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(
-                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
-              ),
-            ),
+          child: AppSurfaceCard(
+            padding: const EdgeInsets.all(16),
+            onTap: () => context.go('/analytics'),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                Row(
                   children: [
-                    Text(
-                      'LIQUIDITY RATIO',
-                      style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: Colors.grey, letterSpacing: 0.8),
+                    const AppIconBox(
+                      icon: AppIcons.expense,
+                      color: AppTheme.dangerRed,
+                      size: 15,
+                      padding: 6,
+                      isCircle: true,
                     ),
-                    Icon(Icons.shield_outlined, size: 14, color: AppTheme.emeraldGreen),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Spent',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.textSecondary(isDark),
+                        ),
+                      ),
+                    ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
                 CurrencyDisplay(
-                  amount: liquid,
+                  amount: monthOutflow,
                   fitScale: true,
-                  style: const TextStyle(
-                    fontSize: 20,
+                  style: TextStyle(
+                    fontSize: 19,
                     fontWeight: FontWeight.w900,
+                    color: AppTheme.textPrimary(isDark),
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(4),
                   child: LinearProgressIndicator(
-                    value: (liquid + liability) > 0 ? (liquid / (liquid + liability)).clamp(0.0, 1.0) : 1.0,
-                    backgroundColor: AppTheme.dangerRed.withValues(alpha: 0.3),
-                    color: AppTheme.emeraldGreen,
-                    minHeight: 5,
+                    value: spendRatio,
+                    backgroundColor: AppTheme.border(isDark),
+                    color: spendRatio > 0.85 ? AppTheme.dangerRed : AppTheme.emeraldGreen,
+                    minHeight: 4,
                   ),
                 ),
               ],
@@ -1052,8 +1031,34 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
-        itemCount: accounts.length,
+        itemCount: accounts.length + 1,
         itemBuilder: (context, idx) {
+          if (idx == accounts.length) {
+            return AppSurfaceCard(
+              borderRadius: 18,
+              onTap: () => context.go('/accounts'),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  AppIconBox(
+                    icon: AppIcons.add,
+                    color: AppTheme.accentPrimary(isDark),
+                    isCircle: true,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Add Account',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.textSecondary(isDark),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }
           final acc = accounts[idx];
           return Padding(
             padding: const EdgeInsets.only(right: 12),

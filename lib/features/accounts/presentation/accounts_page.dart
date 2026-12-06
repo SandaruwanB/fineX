@@ -76,7 +76,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
                     ),
                     const SizedBox(height: 18),
                     const Text(
-                      'Link Account / Card',
+                      'Add Account',
                       style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
                     ),
                     const SizedBox(height: 20),
@@ -98,7 +98,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
                     ),
                     const SizedBox(height: 20),
                     const Text(
-                      'Account Classification',
+                      'Account Type',
                       style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: Colors.grey),
                     ),
                     const SizedBox(height: 8),
@@ -417,7 +417,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
                     ],
 
                     const Text(
-                      'Account Classification',
+                      'Account Type',
                       style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: Colors.grey),
                     ),
                     const SizedBox(height: 8),

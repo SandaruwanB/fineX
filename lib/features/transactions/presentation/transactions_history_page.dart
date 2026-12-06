@@ -635,10 +635,11 @@ class _TransactionsHistoryPageState extends ConsumerState<TransactionsHistoryPag
                                     children: [
                                       const Icon(Icons.arrow_downward_rounded, size: 14, color: AppTheme.emeraldGreen),
                                       const SizedBox(width: 6),
-                                      const Text('Credits: ', style: TextStyle(fontSize: 10.5, color: Colors.grey, fontWeight: FontWeight.w600)),
+                                      const Text('Income: ', style: TextStyle(fontSize: 10.5, color: Colors.grey, fontWeight: FontWeight.w600)),
                                       Flexible(
                                         child: CurrencyDisplay(
                                           amount: periodCredits,
+                                          fitScale: true,
                                           style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: AppTheme.emeraldGreen),
                                         ),
                                       ),
@@ -658,10 +659,11 @@ class _TransactionsHistoryPageState extends ConsumerState<TransactionsHistoryPag
                                     children: [
                                       const Icon(Icons.arrow_upward_rounded, size: 14, color: AppTheme.dangerRed),
                                       const SizedBox(width: 6),
-                                      const Text('Debits: ', style: TextStyle(fontSize: 10.5, color: Colors.grey, fontWeight: FontWeight.w600)),
+                                      const Text('Spent: ', style: TextStyle(fontSize: 10.5, color: Colors.grey, fontWeight: FontWeight.w600)),
                                       Flexible(
                                         child: CurrencyDisplay(
                                           amount: periodDebits,
+                                          fitScale: true,
                                           style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: AppTheme.dangerRed),
                                         ),
                                       ),
@@ -686,8 +688,8 @@ class _TransactionsHistoryPageState extends ConsumerState<TransactionsHistoryPag
                       child: Row(
                         children: [
                           _buildFlowFilterChip('ALL', 'All (${timeFilteredTxs.length})', isDark),
-                          _buildFlowFilterChip('INFLOW', 'Credits (${timeFilteredTxs.where((t) => t.flowDirection == 'INFLOW').length})', isDark, AppTheme.emeraldGreen),
-                          _buildFlowFilterChip('OUTFLOW', 'Debits (${timeFilteredTxs.where((t) => t.flowDirection == 'OUTFLOW').length})', isDark, AppTheme.dangerRed),
+                          _buildFlowFilterChip('INFLOW', 'Income (${timeFilteredTxs.where((t) => t.flowDirection == 'INFLOW').length})', isDark, AppTheme.emeraldGreen),
+                          _buildFlowFilterChip('OUTFLOW', 'Expenses (${timeFilteredTxs.where((t) => t.flowDirection == 'OUTFLOW').length})', isDark, AppTheme.dangerRed),
                           _buildFlowFilterChip('TRANSFER', 'Transfers (${timeFilteredTxs.where((t) => t.flowDirection == 'TRANSFER').length})', isDark, AppTheme.neonBlue),
                         ],
                       ),
