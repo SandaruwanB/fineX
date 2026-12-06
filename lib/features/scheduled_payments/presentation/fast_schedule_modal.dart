@@ -1222,16 +1222,18 @@ class _FastScheduleModalState extends ConsumerState<FastScheduleModal> {
               ),
               const Divider(height: 1),
               Flexible(
-                child: ListView.separated(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  shrinkWrap: true,
-                  physics: const BouncingScrollPhysics(),
-                  itemCount: sortedAccounts.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 4),
-                  itemBuilder: (context, index) {
-                    final acc = sortedAccounts[index];
-                    final isSelected = acc.id == _selectedAccountId;
-                    return ListTile(
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: ListView.separated(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    shrinkWrap: true,
+                    physics: const BouncingScrollPhysics(),
+                    itemCount: sortedAccounts.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 4),
+                    itemBuilder: (context, index) {
+                      final acc = sortedAccounts[index];
+                      final isSelected = acc.id == _selectedAccountId;
+                      return ListTile(
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       tileColor: isSelected ? (isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)) : null,
                       leading: Container(
@@ -1293,6 +1295,7 @@ class _FastScheduleModalState extends ConsumerState<FastScheduleModal> {
                       },
                     );
                   },
+                  ),
                 ),
               ),
               const SizedBox(height: 8),
@@ -1357,16 +1360,18 @@ class _FastScheduleModalState extends ConsumerState<FastScheduleModal> {
               ),
               const Divider(height: 1),
               Flexible(
-                child: ListView.separated(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  shrinkWrap: true,
-                  physics: const BouncingScrollPhysics(),
-                  itemCount: categories.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 4),
-                  itemBuilder: (context, index) {
-                    final cat = categories[index];
-                    final isSelected = cat.id == _selectedCategoryId;
-                    return ListTile(
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: ListView.separated(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    shrinkWrap: true,
+                    physics: const BouncingScrollPhysics(),
+                    itemCount: categories.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 4),
+                    itemBuilder: (context, index) {
+                      final cat = categories[index];
+                      final isSelected = cat.id == _selectedCategoryId;
+                      return ListTile(
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       tileColor: isSelected ? (isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)) : null,
                       leading: Container(
@@ -1438,6 +1443,7 @@ class _FastScheduleModalState extends ConsumerState<FastScheduleModal> {
                       },
                     );
                   },
+                  ),
                 ),
               ),
               const SizedBox(height: 8),
