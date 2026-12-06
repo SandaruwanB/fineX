@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/routing/app_router.dart';
@@ -14,6 +15,9 @@ import 'features/scheduled_payments/scheduled_payments_provider.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Offline-first: load bundled Google Fonts from assets/google_fonts without HTTP requests
+  GoogleFonts.config.allowRuntimeFetching = false;
 
   // Modern Edge-to-Edge system UI (Android 15+ ready)
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
