@@ -143,7 +143,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                       await ref.read(transactionsProvider.notifier).deleteTransaction(tx.id);
                     },
                     icon: const Icon(Icons.delete_outline_rounded, size: 18, color: AppTheme.dangerRed),
-                    label: const Text('Delete Record', style: TextStyle(color: AppTheme.dangerRed)),
+                    label: const Text('Delete', style: TextStyle(color: AppTheme.dangerRed)),
                     style: OutlinedButton.styleFrom(
                       side: const BorderSide(color: AppTheme.dangerRed),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -153,15 +153,24 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: ElevatedButton(
-                    onPressed: () => Navigator.pop(ctx),
+                  child: ElevatedButton.icon(
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      showModalBottomSheet(
+                        context: context,
+                        isScrollControlled: true,
+                        backgroundColor: Colors.transparent,
+                        builder: (_) => AddTransactionModal(existingTransaction: tx),
+                      );
+                    },
+                    icon: const Icon(Icons.edit_outlined, size: 18),
+                    label: const Text('Edit'),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppTheme.wealthGreen,
                       foregroundColor: Colors.white,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                       minimumSize: const Size(double.infinity, 48),
                     ),
-                    child: const Text('Close'),
                   ),
                 ),
               ],

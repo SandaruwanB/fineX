@@ -16,6 +16,7 @@ import '../../../core/widgets/fade_slide_transition.dart';
 import '../../../core/widgets/drawer_blur_wrapper.dart';
 import '../transactions_provider.dart';
 import '../transaction_model.dart';
+import 'add_transaction_modal.dart';
 import '../../categories/categories_provider.dart';
 import '../../accounts/accounts_provider.dart';
 
@@ -249,10 +250,33 @@ class _TransactionsHistoryPageState extends ConsumerState<TransactionsHistoryPag
                       _confirmDeleteTransaction(context, tx);
                     },
                     icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                    label: const Text('Delete Entry'),
+                    label: const Text('Delete'),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppTheme.dangerRed.withValues(alpha: 0.15),
                       foregroundColor: AppTheme.dangerRed,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      minimumSize: const Size(double.infinity, 48),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: ElevatedButton.icon(
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      showModalBottomSheet(
+                        context: context,
+                        isScrollControlled: true,
+                        backgroundColor: Colors.transparent,
+                        builder: (_) => AddTransactionModal(existingTransaction: tx),
+                      );
+                    },
+                    icon: const Icon(Icons.edit_outlined, size: 18),
+                    label: const Text('Edit'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppTheme.wealthGreen,
+                      foregroundColor: Colors.white,
                       elevation: 0,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                       minimumSize: const Size(double.infinity, 48),

@@ -535,6 +535,106 @@ class DbHelper {
     });
   }
 
+  static Future<void> updateTransactionWithReconciliation(
+    Map<String, dynamic> tx,
+    List<Map<String, dynamic>> splits,
+  ) async {
+    final db = await database;
+    final txId = tx['id'] as String;
+
+    await db.transaction((txn) async {
+      // 1. Fetch existing record to revert its prior balance effect
+      final existingList = await txn.query(
+        'transactions',
+        where: 'id = ?',
+        whereArgs: [txId],
+      );
+
+      if (existingList.isNotEmpty) {
+        final oldTx = existingList.first;
+        final oldDirection = oldTx['flow_direction'] as String;
+        final oldAmount = (oldTx['amount'] as num).toDouble();
+        final oldAccountId = oldTx['account_id'] as String;
+
+        if (oldDirection == 'INFLOW') {
+          await txn.rawUpdate(
+            'UPDATE accounts SET balance = balance - ? WHERE id = ?',
+            [oldAmount, oldAccountId],
+          );
+        } else if (oldDirection == 'OUTFLOW') {
+          await txn.rawUpdate(
+            'UPDATE accounts SET balance = balance + ? WHERE id = ?',
+            [oldAmount, oldAccountId],
+          );
+        } else if (oldDirection == 'TRANSFER') {
+          final oldTargetId = oldTx['transfer_target_account_id'] as String?;
+          if (oldTargetId != null) {
+            await txn.rawUpdate(
+              'UPDATE accounts SET balance = balance + ? WHERE id = ?',
+              [oldAmount, oldAccountId],
+            );
+            await txn.rawUpdate(
+              'UPDATE accounts SET balance = balance - ? WHERE id = ?',
+              [oldAmount, oldTargetId],
+            );
+          }
+        }
+      }
+
+      // 2. Replace transaction record and splits
+      await txn.delete('transaction_splits', where: 'transaction_id = ?', whereArgs: [txId]);
+      await txn.insert('transactions', tx, conflictAlgorithm: ConflictAlgorithm.replace);
+
+      if (splits.isEmpty) {
+        final categoryId = tx['category_id'];
+        if (categoryId != null) {
+          await txn.insert('transaction_splits', {
+            'id': '${txId}_default_split',
+            'transaction_id': txId,
+            'category_id': categoryId,
+            'amount': tx['amount'],
+            'flow_direction': tx['flow_direction'],
+            'description': tx['description'],
+          });
+        }
+      } else {
+        for (final split in splits) {
+          await txn.insert('transaction_splits', split, conflictAlgorithm: ConflictAlgorithm.replace);
+        }
+      }
+
+      // 3. Apply new transaction's balance effect
+      final newDirection = tx['flow_direction'] as String;
+      final newAmount = (tx['amount'] as num).toDouble();
+      final newAccountId = tx['account_id'] as String;
+
+      if (newDirection == 'INFLOW') {
+        await txn.rawUpdate(
+          'UPDATE accounts SET balance = balance + ? WHERE id = ?',
+          [newAmount, newAccountId],
+        );
+      } else if (newDirection == 'OUTFLOW') {
+        await txn.rawUpdate(
+          'UPDATE accounts SET balance = balance - ? WHERE id = ?',
+          [newAmount, newAccountId],
+        );
+      } else if (newDirection == 'TRANSFER') {
+        final newTargetId = tx['transfer_target_account_id'] as String?;
+        if (newTargetId == null) {
+          throw ArgumentError('Transfer target account ID is required for transfer flows.');
+        }
+        await txn.rawUpdate(
+          'UPDATE accounts SET balance = balance - ? WHERE id = ?',
+          [newAmount, newAccountId],
+        );
+        await txn.rawUpdate(
+          'UPDATE accounts SET balance = balance + ? WHERE id = ?',
+          [newAmount, newTargetId],
+        );
+      }
+    });
+  }
+
   // --- Analytics Queries ---
 
   static Future<double> getNetCashFlow(String startTime, String endTime) async {

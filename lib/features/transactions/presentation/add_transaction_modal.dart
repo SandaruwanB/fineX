@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/flow_segmented_control.dart';
 import '../../../core/widgets/split_transaction_list.dart';
@@ -11,7 +12,9 @@ import '../../../core/services/preference_service.dart';
 import '../../../core/constants/currencies.dart';
 
 class AddTransactionModal extends ConsumerStatefulWidget {
-  const AddTransactionModal({super.key});
+  final Transaction? existingTransaction;
+
+  const AddTransactionModal({super.key, this.existingTransaction});
 
   @override
   ConsumerState<AddTransactionModal> createState() => _AddTransactionModalState();
@@ -22,26 +25,96 @@ class _AddTransactionModalState extends ConsumerState<AddTransactionModal> {
   final _amountController = TextEditingController();
   final _descriptionController = TextEditingController();
 
-  String _flowDirection = 'EXPENSE'; 
+  String _flowDirection = 'EXPENSE';
   String? _selectedAccountId;
   String? _selectedCategoryId;
   String? _selectedTargetAccountId;
   bool _isSplitEnabled = false;
+  bool _isTaxDeductible = false;
+  DateTime _selectedTimestamp = DateTime.now();
 
   final List<TransactionSplitDraft> _splits = [];
+
+  bool get _isEditing => widget.existingTransaction != null;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final accounts = ref.read(accountsProvider);
-      if (accounts.isNotEmpty) {
-        final defaultAcc = accounts.firstWhere((a) => a.isDefault, orElse: () => accounts.first);
-        setState(() {
-          _selectedAccountId = defaultAcc.id;
-        });
+    final existing = widget.existingTransaction;
+    if (existing != null) {
+      _flowDirection = existing.flowDirection == 'TRANSFER'
+          ? 'TRANSFER'
+          : (existing.flowDirection == 'INFLOW' ? 'INCOME' : 'EXPENSE');
+      _amountController.text = existing.amount.truncateToDouble() == existing.amount
+          ? existing.amount.toStringAsFixed(0)
+          : existing.amount.toStringAsFixed(2);
+      _descriptionController.text = existing.description ?? '';
+      _selectedAccountId = existing.accountId;
+      _selectedTargetAccountId = existing.transferTargetAccountId;
+      _selectedCategoryId = existing.categoryId;
+      _isTaxDeductible = existing.isTaxDeductible;
+      _selectedTimestamp = existing.timestamp;
+
+      if (existing.splits.length > 1) {
+        _isSplitEnabled = true;
+        for (final s in existing.splits) {
+          _splits.add(TransactionSplitDraft(
+            amount: s.amount,
+            categoryId: s.categoryId,
+          ));
+        }
+      } else if (_selectedCategoryId == null && existing.splits.isNotEmpty) {
+        _selectedCategoryId = existing.splits.first.categoryId;
       }
-    });
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final accounts = ref.read(accountsProvider);
+        if (accounts.isNotEmpty) {
+          final defaultAcc = accounts.firstWhere((a) => a.isDefault, orElse: () => accounts.first);
+          setState(() {
+            _selectedAccountId = defaultAcc.id;
+          });
+        }
+      });
+    }
+  }
+
+  Future<void> _pickDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _selectedTimestamp,
+      firstDate: DateTime(2015),
+      lastDate: DateTime.now().add(const Duration(days: 365)),
+    );
+    if (picked != null) {
+      setState(() {
+        _selectedTimestamp = DateTime(
+          picked.year,
+          picked.month,
+          picked.day,
+          _selectedTimestamp.hour,
+          _selectedTimestamp.minute,
+        );
+      });
+    }
+  }
+
+  Future<void> _pickTime() async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(_selectedTimestamp),
+    );
+    if (picked != null) {
+      setState(() {
+        _selectedTimestamp = DateTime(
+          _selectedTimestamp.year,
+          _selectedTimestamp.month,
+          _selectedTimestamp.day,
+          picked.hour,
+          picked.minute,
+        );
+      });
+    }
   }
 
   @override
@@ -153,24 +226,46 @@ class _AddTransactionModalState extends ConsumerState<AddTransactionModal> {
       }
     }
 
-    // Save
-    await ref.read(transactionsProvider.notifier).addTransaction(
-          flowDirection: flow,
-          transactionType: _flowDirection == 'TRANSFER'
-              ? 'TRANSFER'
-              : (_flowDirection == 'INCOME' ? 'INCOME' : 'EXPENSE'),
-          amount: amount,
-          categoryId: _flowDirection == 'TRANSFER' ? null : (_isSplitEnabled ? null : _selectedCategoryId),
-          accountId: _selectedAccountId!,
-          transferTargetAccountId: _flowDirection == 'TRANSFER' ? _selectedTargetAccountId : null,
-          baseCurrencyAmount: amount,
-          exchangeRate: 1.0,
-          timestamp: DateTime.now(),
-          description: _descriptionController.text.trim().isNotEmpty
-              ? _descriptionController.text.trim()
-              : null,
-          splits: finalSplits,
-        );
+    // Save or Update
+    final txType = _flowDirection == 'TRANSFER'
+        ? 'TRANSFER'
+        : (_flowDirection == 'INCOME' ? 'INCOME' : 'EXPENSE');
+    final desc = _descriptionController.text.trim().isNotEmpty
+        ? _descriptionController.text.trim()
+        : null;
+
+    if (_isEditing) {
+      await ref.read(transactionsProvider.notifier).updateTransaction(
+            id: widget.existingTransaction!.id,
+            flowDirection: flow,
+            transactionType: txType,
+            amount: amount,
+            categoryId: _flowDirection == 'TRANSFER' ? null : (_isSplitEnabled ? null : _selectedCategoryId),
+            accountId: _selectedAccountId!,
+            transferTargetAccountId: _flowDirection == 'TRANSFER' ? _selectedTargetAccountId : null,
+            baseCurrencyAmount: amount,
+            exchangeRate: 1.0,
+            timestamp: _selectedTimestamp,
+            description: desc,
+            isTaxDeductible: _flowDirection == 'EXPENSE' ? _isTaxDeductible : false,
+            splits: finalSplits,
+          );
+    } else {
+      await ref.read(transactionsProvider.notifier).addTransaction(
+            flowDirection: flow,
+            transactionType: txType,
+            amount: amount,
+            categoryId: _flowDirection == 'TRANSFER' ? null : (_isSplitEnabled ? null : _selectedCategoryId),
+            accountId: _selectedAccountId!,
+            transferTargetAccountId: _flowDirection == 'TRANSFER' ? _selectedTargetAccountId : null,
+            baseCurrencyAmount: amount,
+            exchangeRate: 1.0,
+            timestamp: _selectedTimestamp,
+            description: desc,
+            isTaxDeductible: _flowDirection == 'EXPENSE' ? _isTaxDeductible : false,
+            splits: finalSplits,
+          );
+    }
 
     if (mounted) {
       Navigator.pop(context);
@@ -243,7 +338,7 @@ class _AddTransactionModalState extends ConsumerState<AddTransactionModal> {
               const SizedBox(height: 20),
 
               Text(
-                'Record Transaction',
+                _isEditing ? 'Edit Transaction' : 'Record Transaction',
                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
                       fontWeight: FontWeight.bold,
                       fontSize: 20,
@@ -475,7 +570,89 @@ class _AddTransactionModalState extends ConsumerState<AddTransactionModal> {
                 ],
               ],
 
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
+              // Date & Time Picker Row
+              Row(
+                children: [
+                  Expanded(
+                    flex: 3,
+                    child: InkWell(
+                      onTap: _pickDate,
+                      borderRadius: BorderRadius.circular(12),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                        decoration: BoxDecoration(
+                          color: AppTheme.surfaceSecondary(isDark),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: AppTheme.border(isDark)),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(Icons.calendar_today_rounded, size: 16, color: activeAccent),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                DateFormat('dd MMM yyyy').format(_selectedTimestamp),
+                                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 2,
+                    child: InkWell(
+                      onTap: _pickTime,
+                      borderRadius: BorderRadius.circular(12),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                        decoration: BoxDecoration(
+                          color: AppTheme.surfaceSecondary(isDark),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: AppTheme.border(isDark)),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(Icons.access_time_rounded, size: 16, color: activeAccent),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                DateFormat('HH:mm').format(_selectedTimestamp),
+                                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+
+              if (_flowDirection == 'EXPENSE') ...[
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Tax Deductible Expense',
+                      style: TextStyle(fontWeight: FontWeight.w500, fontSize: 13),
+                    ),
+                    Switch.adaptive(
+                      value: _isTaxDeductible,
+                      activeTrackColor: AppTheme.emeraldGreen,
+                      onChanged: (val) => setState(() => _isTaxDeductible = val),
+                    ),
+                  ],
+                ),
+              ],
+
+              const SizedBox(height: 16),
               TextFormField(
                 controller: _descriptionController,
                 decoration: const InputDecoration(
@@ -487,7 +664,7 @@ class _AddTransactionModalState extends ConsumerState<AddTransactionModal> {
                 ),
               ),
 
-              const SizedBox(height: 32),
+              const SizedBox(height: 28),
               Row(
                 children: [
                   Expanded(
@@ -508,7 +685,7 @@ class _AddTransactionModalState extends ConsumerState<AddTransactionModal> {
                           borderRadius: BorderRadius.circular(12),
                         ),
                       ),
-                      child: const Text('Save Record'),
+                      child: Text(_isEditing ? 'Update Record' : 'Save Record'),
                     ),
                   ),
                 ],
