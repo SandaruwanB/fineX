@@ -5,25 +5,26 @@ import 'security_key_service.dart';
 
 class DbHelper {
     static Database? _database;
+    static Future<Database>? _initFuture;
 
     static Future<Database> get database async {
-        if (_database != null) {
-            try {
-                if (_database!.isOpen) {
-                    await _database!.rawQuery('SELECT 1');
-                    return _database!;
-                }
-            } catch (_) {
-                _database = null;
-            }
+        if (_database != null && _database!.isOpen) {
+            return _database!;
         }
-        _database = await _initDatabase();
-        return _database!;
+        // Coalesce concurrent callers so openDatabase is never invoked in parallel
+        _initFuture ??= _initDatabase().then((db) {
+            _database = db;
+            return db;
+        }).whenComplete(() {
+            _initFuture = null;
+        });
+        return await _initFuture!;
     }
 
     /// Explicitly closes the database connection and releases all file locks.
     /// Crucial for background isolates (Workmanager) to prevent locking the main UI thread.
     static Future<void> close() async {
+        _initFuture = null;
         if (_database != null) {
             try {
                 if (_database!.isOpen) {

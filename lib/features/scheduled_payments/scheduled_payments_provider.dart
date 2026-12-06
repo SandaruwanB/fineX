@@ -149,8 +149,9 @@ class ScheduledPaymentsNotifier extends StateNotifier<ScheduledPaymentsState> {
 
   /// Processes all scheduled payments that are due right now.
   Future<int> processDuePayments() async {
-    final now = DateTime.now();
-    int processedCount = 0;
+    try {
+      final now = DateTime.now();
+      int processedCount = 0;
 
     final schedulesData = await DbHelper.getScheduledPayments();
     final schedules = schedulesData.map((m) => ScheduledPayment.fromMap(m)).toList();
@@ -273,6 +274,9 @@ class ScheduledPaymentsNotifier extends StateNotifier<ScheduledPaymentsState> {
 
     await loadAll();
     return processedCount;
+    } catch (_) {
+      return 0;
+    }
   }
 
   Future<void> approvePendingPayment(PendingPaymentAction action) async {
