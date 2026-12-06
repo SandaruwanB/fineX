@@ -693,6 +693,7 @@ class _FastLogModalState extends ConsumerState<FastLogModal> {
           constraints: BoxConstraints(
             maxHeight: MediaQuery.of(context).size.height * 0.65,
           ),
+          padding: EdgeInsets.only(bottom: MediaQuery.viewPaddingOf(ctx).bottom),
           decoration: BoxDecoration(
             color: isDark ? const Color(0xFF101726) : Colors.white,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
@@ -831,6 +832,7 @@ class _FastLogModalState extends ConsumerState<FastLogModal> {
           constraints: BoxConstraints(
             maxHeight: MediaQuery.of(context).size.height * 0.65,
           ),
+          padding: EdgeInsets.only(bottom: MediaQuery.viewPaddingOf(ctx).bottom),
           decoration: BoxDecoration(
             color: isDark ? const Color(0xFF101726) : Colors.white,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),

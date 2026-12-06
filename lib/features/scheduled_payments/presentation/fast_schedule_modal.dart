@@ -1006,7 +1006,7 @@ class _FastScheduleModalState extends ConsumerState<FastScheduleModal> {
           borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
           border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
         ),
-        padding: const EdgeInsets.all(20),
+        padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.viewPaddingOf(ctx).bottom + 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1072,7 +1072,7 @@ class _FastScheduleModalState extends ConsumerState<FastScheduleModal> {
             borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
             border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
           ),
-          padding: const EdgeInsets.all(20),
+          padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.viewPaddingOf(ctx).bottom + 20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1182,6 +1182,7 @@ class _FastScheduleModalState extends ConsumerState<FastScheduleModal> {
           constraints: BoxConstraints(
             maxHeight: MediaQuery.of(context).size.height * 0.65,
           ),
+          padding: EdgeInsets.only(bottom: MediaQuery.viewPaddingOf(ctx).bottom),
           decoration: BoxDecoration(
             color: isDark ? const Color(0xFF101726) : Colors.white,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
@@ -1320,6 +1321,7 @@ class _FastScheduleModalState extends ConsumerState<FastScheduleModal> {
           constraints: BoxConstraints(
             maxHeight: MediaQuery.of(context).size.height * 0.65,
           ),
+          padding: EdgeInsets.only(bottom: MediaQuery.viewPaddingOf(ctx).bottom),
           decoration: BoxDecoration(
             color: isDark ? const Color(0xFF101726) : Colors.white,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),

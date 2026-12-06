@@ -63,6 +63,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
   void _showTransactionDetail(Transaction tx, AppCategory cat, Account acc, bool isDark) {
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => Container(
         decoration: BoxDecoration(
@@ -70,7 +71,12 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
           borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
           border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
         ),
-        padding: const EdgeInsets.all(24),
+        padding: EdgeInsets.fromLTRB(
+          24,
+          24,
+          24,
+          MediaQuery.viewPaddingOf(ctx).bottom + 24,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
