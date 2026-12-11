@@ -8,7 +8,7 @@ import '../../features/auth/presentation/lock_page.dart';
 import '../../features/auth/presentation/pin_setup_page.dart';
 import '../../features/dashboard/presentation/dashboard_page.dart';
 import '../../features/onboarding/presentation/onboarding_page.dart';
-import '../widgets/odoo_launcher_shell.dart';
+import '../widgets/launcher_shell.dart';
 import '../widgets/splash_page.dart';
 
 import '../../features/accounts/presentation/accounts_page.dart';

@@ -79,7 +79,7 @@ class _FloatingLauncherDockState extends ConsumerState<_FloatingLauncherDock> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       barrierColor: Colors.black.withValues(alpha: 0.48),
-      builder: (_) => _OdooAppLauncherSheet(activeRoute: widget.activeRoute),
+      builder: (_) => _AppLauncherSheet(activeRoute: widget.activeRoute),
     );
   }
 
@@ -235,19 +235,19 @@ class _FloatingLauncherDockState extends ConsumerState<_FloatingLauncherDock> {
 }
 
 // =============================================================================
-// ODOO-STYLE FROSTED GLASS APP LAUNCHER SHEET
+// FROSTED GLASS APP LAUNCHER SHEET
 // =============================================================================
 
-class _OdooAppLauncherSheet extends ConsumerStatefulWidget {
+class _AppLauncherSheet extends ConsumerStatefulWidget {
   final String activeRoute;
 
-  const _OdooAppLauncherSheet({required this.activeRoute});
+  const _AppLauncherSheet({required this.activeRoute});
 
   @override
-  ConsumerState<_OdooAppLauncherSheet> createState() => _OdooAppLauncherSheetState();
+  ConsumerState<_AppLauncherSheet> createState() => _AppLauncherSheetState();
 }
 
-class _OdooAppLauncherSheetState extends ConsumerState<_OdooAppLauncherSheet>
+class _AppLauncherSheetState extends ConsumerState<_AppLauncherSheet>
     with SingleTickerProviderStateMixin {
   late final AnimationController _staggerController;
 
@@ -438,7 +438,7 @@ class _OdooAppLauncherSheetState extends ConsumerState<_OdooAppLauncherSheet>
 
               const SizedBox(height: 20),
 
-              // 3-Column Odoo-Style Squircle Grid with Staggered Motion
+              // 3-Column Squircle Grid with Staggered Motion
               GridView.count(
                 crossAxisCount: 3,
                 shrinkWrap: true,
@@ -459,7 +459,7 @@ class _OdooAppLauncherSheetState extends ConsumerState<_OdooAppLauncherSheet>
                     opacity: anim,
                     child: ScaleTransition(
                       scale: Tween<double>(begin: 0.90, end: 1.0).animate(anim),
-                      child: _OdooModuleTile(
+                      child: _LauncherModuleTile(
                         module: module,
                         isDark: isDark,
                         textPrimary: textPrimary,
@@ -493,13 +493,13 @@ class _LauncherModule {
   });
 }
 
-class _OdooModuleTile extends StatelessWidget {
+class _LauncherModuleTile extends StatelessWidget {
   final _LauncherModule module;
   final bool isDark;
   final Color textPrimary;
   final Color textMuted;
 
-  const _OdooModuleTile({
+  const _LauncherModuleTile({
     required this.module,
     required this.isDark,
     required this.textPrimary,
