@@ -6,6 +6,7 @@ import '../../core/services/db_helper.dart';
 class AuthState {
   final bool isOnboardingCompleted;
   final bool isPinSetup;
+  final bool isPinSkipped;
   final bool isBiometricsEnabled;
   final bool isAuthenticated;
   final bool isLoading;
@@ -13,6 +14,7 @@ class AuthState {
   AuthState({
     required this.isOnboardingCompleted,
     required this.isPinSetup,
+    required this.isPinSkipped,
     required this.isBiometricsEnabled,
     required this.isAuthenticated,
     required this.isLoading,
@@ -21,6 +23,7 @@ class AuthState {
   AuthState.initial()
     : isOnboardingCompleted = false,
       isPinSetup = false,
+      isPinSkipped = false,
       isBiometricsEnabled = false,
       isAuthenticated = false,
       isLoading = true;
@@ -28,6 +31,7 @@ class AuthState {
   AuthState copyWith({
     bool? isOnboardingCompleted,
     bool? isPinSetup,
+    bool? isPinSkipped,
     bool? isBiometricsEnabled,
     bool? isAuthenticated,
     bool? isLoading,
@@ -36,6 +40,7 @@ class AuthState {
       isOnboardingCompleted:
           isOnboardingCompleted ?? this.isOnboardingCompleted,
       isPinSetup: isPinSetup ?? this.isPinSetup,
+      isPinSkipped: isPinSkipped ?? this.isPinSkipped,
       isBiometricsEnabled: isBiometricsEnabled ?? this.isBiometricsEnabled,
       isAuthenticated: isAuthenticated ?? this.isAuthenticated,
       isLoading: isLoading ?? this.isLoading,
@@ -55,13 +60,18 @@ class AuthNotifier extends StateNotifier<AuthState> {
   Future<void> init() async {
     final onboardingCompleted = _preferenceService.isOnboardingCompleted;
     final pinSetup = await _secureStorageService.hasPin();
+    final pinSkipped = _preferenceService.isPinSkipped;
     final biometricsEnabled = _preferenceService.isBiometricsEnabled;
+
+    // Users who chose to skip PIN enter the app unlocked automatically
+    final autoUnlocked = !pinSetup && pinSkipped;
 
     state = AuthState(
       isOnboardingCompleted: onboardingCompleted,
       isPinSetup: pinSetup,
+      isPinSkipped: pinSkipped,
       isBiometricsEnabled: biometricsEnabled,
-      isAuthenticated: false,
+      isAuthenticated: autoUnlocked,
       isLoading: false,
     );
   }
@@ -71,11 +81,21 @@ class AuthNotifier extends StateNotifier<AuthState> {
     state = state.copyWith(isOnboardingCompleted: true);
   }
 
+  Future<void> skipPinSetup() async {
+    await _preferenceService.setPinSkipped(true);
+    state = state.copyWith(
+      isPinSkipped: true,
+      isAuthenticated: true,
+    );
+  }
+
   Future<void> savePin(String pin) async {
     await _secureStorageService.savePin(pin);
-    if (!state.isPinSetup) {
-      state = state.copyWith(isPinSetup: true);
-    }
+    await _preferenceService.setPinSkipped(false);
+    state = state.copyWith(
+      isPinSetup: true,
+      isPinSkipped: false,
+    );
   }
 
   Future<void> setBiometricsEnabled(bool enabled) async {
@@ -106,7 +126,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   Future<void> logout() async {
-    if (state.isAuthenticated) {
+    if (state.isPinSetup && state.isAuthenticated) {
       state = state.copyWith(isAuthenticated: false);
     }
   }
@@ -118,6 +138,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
     state = AuthState(
       isOnboardingCompleted: false,
       isPinSetup: false,
+      isPinSkipped: false,
       isBiometricsEnabled: false,
       isAuthenticated: false,
       isLoading: false,

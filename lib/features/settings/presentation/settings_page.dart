@@ -599,18 +599,32 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             const SizedBox(height: 10),
             _buildSettingCard(isDark, [
               SwitchListTile(
-                value: authState.isBiometricsEnabled,
+                value: authState.isPinSetup && authState.isBiometricsEnabled,
                 activeTrackColor: AppTheme.emeraldGreen,
-                onChanged: _toggleBiometrics,
+                onChanged: (val) {
+                  if (!authState.isPinSetup) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Set up a passcode first to enable biometrics.')),
+                    );
+                    return;
+                  }
+                  _toggleBiometrics(val);
+                },
                 secondary: _buildSettingIcon(Icons.fingerprint_rounded, AppTheme.emeraldGreen, isDark),
                 title: const Text('Biometric Unlock', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
                 subtitle: const Text('Touch ID / Face ID hardware authentication', style: TextStyle(fontSize: 12)),
               ),
               Divider(height: 1, color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
               SwitchListTile(
-                value: isAutoLockEnabled,
+                value: authState.isPinSetup && isAutoLockEnabled,
                 activeTrackColor: AppTheme.emeraldGreen,
                 onChanged: (val) {
+                  if (!authState.isPinSetup) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Set up a passcode first to enable auto-lock.')),
+                    );
+                    return;
+                  }
                   ref.read(autoLockProvider.notifier).toggleAutoLock();
                 },
                 secondary: _buildSettingIcon(Icons.timer_rounded, AppTheme.electricIndigo, isDark),
@@ -620,11 +634,23 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               Divider(height: 1, color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
               ListTile(
                 leading: _buildSettingIcon(Icons.password_rounded, AppTheme.neonBlue, isDark),
-                title: const Text('Change Master PIN', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-                subtitle: const Text('Update your local security code', style: TextStyle(fontSize: 12)),
+                title: Text(
+                  authState.isPinSetup ? 'Change Master PIN' : 'Set Up Passcode',
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                ),
+                subtitle: Text(
+                  authState.isPinSetup
+                      ? 'Update your local security code'
+                      : 'Add a 4 digit passcode to lock your vault',
+                  style: const TextStyle(fontSize: 12),
+                ),
                 trailing: const Icon(Icons.chevron_right_rounded, size: 20, color: Colors.grey),
                 onTap: () {
-                  _showChangePinDialog(context);
+                  if (authState.isPinSetup) {
+                    _showChangePinDialog(context);
+                  } else {
+                    context.go('/pin-setup');
+                  }
                 },
               ),
               Divider(height: 1, color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
@@ -701,15 +727,17 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   _showPrivacyPolicyModal(context);
                 },
               ),
-              Divider(height: 1, color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
-              ListTile(
-                leading: _buildSettingIcon(Icons.lock_rounded, AppTheme.goldAccent, isDark),
-                title: const Text('Lock App Immediately', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-                trailing: const Icon(Icons.chevron_right_rounded, size: 20, color: Colors.grey),
-                onTap: () {
-                  ref.read(authProvider.notifier).logout();
-                },
-              ),
+              if (authState.isPinSetup) ...[
+                Divider(height: 1, color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+                ListTile(
+                  leading: _buildSettingIcon(Icons.lock_rounded, AppTheme.goldAccent, isDark),
+                  title: const Text('Lock App Immediately', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                  trailing: const Icon(Icons.chevron_right_rounded, size: 20, color: Colors.grey),
+                  onTap: () {
+                    ref.read(authProvider.notifier).logout();
+                  },
+                ),
+              ],
               Divider(height: 1, color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
               ListTile(
                 leading: _buildSettingIcon(Icons.delete_forever_rounded, AppTheme.dangerRed, isDark),

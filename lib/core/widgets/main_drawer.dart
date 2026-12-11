@@ -18,6 +18,7 @@ class MainDrawer extends ConsumerWidget {
     Widget build(BuildContext context, WidgetRef ref) {
         final themeMode = ref.watch(themeProvider);
         final isDark = themeMode == ThemeMode.dark;
+        final authState = ref.watch(authProvider);
         final authNotifier = ref.read(authProvider.notifier);
         final userProfile = ref.watch(userProfileProvider);
 
@@ -285,7 +286,8 @@ class MainDrawer extends ConsumerWidget {
                             padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 12.0),
                             child: Column(
                                 children: [
-                                    // Security Lock Card
+                                    // Security Lock Card (shown only when a PIN is configured)
+                                    if (authState.isPinSetup) ...[
                                     Material(
                                         color: AppTheme.surface(isDark),
                                         shape: RoundedRectangleBorder(
@@ -338,6 +340,7 @@ class MainDrawer extends ConsumerWidget {
                                         ),
                                     ),
                                     const SizedBox(height: 12),
+                                    ],
 
                                     // Version & Developer Signature
                                     Row(

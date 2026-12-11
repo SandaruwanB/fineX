@@ -112,7 +112,8 @@ class _AppLifecycleObserverState extends ConsumerState<AppLifecycleObserver> wit
         state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
       final isAutoLockEnabled = ref.read(autoLockProvider);
-      if (isAutoLockEnabled) {
+      final hasPin = ref.read(authProvider).isPinSetup;
+      if (isAutoLockEnabled && hasPin) {
         ref.read(authProvider.notifier).logout();
       }
     }

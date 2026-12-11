@@ -44,12 +44,17 @@ class RouterNotifier extends ChangeNotifier {
       return isOnboarding ? null : '/onboarding';
     }
 
-    if (!authState.isPinSetup) {
+    if (!authState.isPinSetup && !authState.isPinSkipped) {
       return (isPinSetup || isBiometricsSetup) ? null : '/pin-setup';
     }
 
-    if (!authState.isAuthenticated) {
+    if (authState.isPinSetup && !authState.isAuthenticated) {
       return isLock ? null : '/lock';
+    }
+
+    // Allow explicitly visiting /pin-setup from Settings when user previously skipped PIN
+    if (isPinSetup && !authState.isPinSetup) {
+      return null;
     }
 
     if (isOnboarding || isPinSetup || isLock || isSplash) {

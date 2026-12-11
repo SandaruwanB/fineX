@@ -8,6 +8,7 @@ class PreferenceService {
   PreferenceService(this._prefs);
 
   static const String _keyOnboardingCompleted = 'onboarding_completed';
+  static const String _keyPinSkipped = 'pin_setup_skipped';
   static const String _keyBiometricsEnabled = 'biometrics_enabled';
   static const String _keyThemeMode = 'theme_mode';
   static const String _keyPrivacyMode = 'privacy_mode';
@@ -58,6 +59,13 @@ class PreferenceService {
 
   Future<void> setOnboardingCompleted(bool completed) async {
     await _prefs.setBool(_keyOnboardingCompleted, completed);
+  }
+
+  bool get isPinSkipped =>
+      _prefs.getBool(_keyPinSkipped) ?? false;
+
+  Future<void> setPinSkipped(bool skipped) async {
+    await _prefs.setBool(_keyPinSkipped, skipped);
   }
 
   bool get isBiometricsEnabled =>
