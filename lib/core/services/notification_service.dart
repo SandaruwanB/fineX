@@ -17,9 +17,9 @@ class NotificationService {
 
     const androidSettings = AndroidInitializationSettings('@mipmap/launcher_icon');
     const darwinSettings = DarwinInitializationSettings(
-      requestAlertPermission: true,
-      requestBadgePermission: true,
-      requestSoundPermission: true,
+      requestAlertPermission: false,
+      requestBadgePermission: false,
+      requestSoundPermission: false,
     );
 
     const initSettings = InitializationSettings(
@@ -35,13 +35,25 @@ class NotificationService {
       },
     );
 
-    // Request permissions on Android 13+
-    await _notificationsPlugin
+    _isInitialized = true;
+  }
+
+  /// Requests OS notification permissions in-context (e.g. when creating a
+  /// scheduled payment) instead of interrupting first-time app launch.
+  Future<bool> requestPermission() async {
+    await init();
+
+    final androidGranted = await _notificationsPlugin
         .resolvePlatformSpecificImplementation<
             AndroidFlutterLocalNotificationsPlugin>()
         ?.requestNotificationsPermission();
 
-    _isInitialized = true;
+    final iosGranted = await _notificationsPlugin
+        .resolvePlatformSpecificImplementation<
+            IOSFlutterLocalNotificationsPlugin>()
+        ?.requestPermissions(alert: true, badge: true, sound: true);
+
+    return (androidGranted ?? true) && (iosGranted ?? true);
   }
 
   Future<void> showPaymentProcessedNotification({

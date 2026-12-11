@@ -111,6 +111,9 @@ class ScheduledPaymentsNotifier extends StateNotifier<ScheduledPaymentsState> {
     );
 
     await DbHelper.insertScheduledPayment(schedule.toMap());
+    if (notifyOnDeduct) {
+      await NotificationService().requestPermission();
+    }
     await loadAll();
   }
 
