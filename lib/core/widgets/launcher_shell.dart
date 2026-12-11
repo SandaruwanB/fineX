@@ -161,7 +161,7 @@ class _FloatingLauncherDockState extends ConsumerState<_FloatingLauncherDock> {
                 ),
                 const SizedBox(width: 9),
                 Text(
-                  'Modules',
+                  'Menu',
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
@@ -189,8 +189,8 @@ class _FloatingLauncherDockState extends ConsumerState<_FloatingLauncherDock> {
           duration: const Duration(milliseconds: 110),
           curve: Curves.easeOut,
           child: Container(
-            width: 58,
-            height: 58,
+            width: 62,
+            height: 62,
             decoration: BoxDecoration(
               color: _kEmerald,
               shape: BoxShape.circle,
@@ -214,7 +214,7 @@ class _FloatingLauncherDockState extends ConsumerState<_FloatingLauncherDock> {
             child: const Icon(
               Icons.add_rounded,
               color: Colors.white,
-              size: 29,
+              size: 31,
             ),
           ),
         ),
@@ -228,8 +228,8 @@ class _FloatingLauncherDockState extends ConsumerState<_FloatingLauncherDock> {
             isLeftHanded ? MainAxisAlignment.start : MainAxisAlignment.end,
         crossAxisAlignment: CrossAxisAlignment.center,
         children: isLeftHanded
-            ? [quickAddButton, const SizedBox(width: 10), modulesPill]
-            : [modulesPill, const SizedBox(width: 10), quickAddButton],
+            ? [quickAddButton, const SizedBox(width: 6), modulesPill]
+            : [modulesPill, const SizedBox(width: 6), quickAddButton],
       ),
     );
   }
@@ -407,7 +407,7 @@ class _AppLauncherSheetState extends ConsumerState<_AppLauncherSheet>
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    'fineX Modules',
+                    'fineX',
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w800,
