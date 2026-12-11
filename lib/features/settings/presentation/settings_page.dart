@@ -319,6 +319,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final separatorFormat = ref.watch(numberSeparatorFormatProvider);
     final decimalDigits = ref.watch(decimalDigitsProvider);
     final isCurrencySpacingEnabled = ref.watch(currencySpacingProvider);
+    final isLeftHanded = ref.watch(leftHandedModeProvider);
     final userProfile = ref.watch(userProfileProvider);
     final hasCustomPhoto = userProfile.imagePath != null &&
         userProfile.imagePath!.isNotEmpty &&
@@ -530,6 +531,33 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   ],
                 ),
                 onTap: () => _showFontPickerDialog(context),
+              ),
+              Divider(height: 1, color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+              ListTile(
+                leading: _buildSettingIcon(Icons.pan_tool_alt_rounded, AppTheme.emeraldGreen, isDark),
+                title: const Text('One-Handed Button Alignment', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                subtitle: Text(
+                  isLeftHanded
+                      ? 'Left-Handed (+ button on left edge)'
+                      : 'Right-Handed (+ button on right edge)',
+                  style: const TextStyle(fontSize: 12),
+                ),
+                trailing: SegmentedButton<bool>(
+                  segments: const [
+                    ButtonSegment<bool>(value: true, label: Text('Left', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
+                    ButtonSegment<bool>(value: false, label: Text('Right', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
+                  ],
+                  selected: {isLeftHanded},
+                  showSelectedIcon: false,
+                  style: ButtonStyle(
+                    visualDensity: VisualDensity.compact,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  onSelectionChanged: (selection) {
+                    HapticFeedback.selectionClick();
+                    ref.read(leftHandedModeProvider.notifier).setLeftHanded(selection.first);
+                  },
+                ),
               ),
             ]),
             const SizedBox(height: 24),

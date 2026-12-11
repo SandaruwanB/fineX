@@ -7,7 +7,9 @@ import 'package:go_router/go_router.dart';
 
 import '../constants/app_icons.dart';
 import '../services/backup_service.dart';
+import '../services/preference_service.dart';
 import '../theme/app_theme.dart';
+import 'responsive_layout.dart';
 import '../../features/auth/auth_provider.dart';
 import '../../features/transactions/presentation/add_transaction_modal.dart';
 import '../../features/transactions/presentation/fast_log_modal.dart';
@@ -41,7 +43,13 @@ class FineXShell extends StatelessWidget {
           right: 0,
           bottom: bottomInset + 16,
           child: Center(
-            child: _FloatingLauncherDock(activeRoute: activeRoute),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: AppBreakpoints.maxContentWidth),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: _FloatingLauncherDock(activeRoute: activeRoute),
+              ),
+            ),
           ),
         ),
       ],
@@ -49,18 +57,18 @@ class FineXShell extends StatelessWidget {
   }
 }
 
-/// Zero-jank Frosted Acrylic floating bottom trigger pill (no real-time
-/// BackdropFilter on the pill itself so transaction lists scroll at 120fps).
-class _FloatingLauncherDock extends StatefulWidget {
+/// Zero-jank Frosted Acrylic floating Modules pill + detached larger circular
+/// Quick Add (+) button, ergonomically aligned for right- or left-handed use.
+class _FloatingLauncherDock extends ConsumerStatefulWidget {
   final String activeRoute;
 
   const _FloatingLauncherDock({required this.activeRoute});
 
   @override
-  State<_FloatingLauncherDock> createState() => _FloatingLauncherDockState();
+  ConsumerState<_FloatingLauncherDock> createState() => _FloatingLauncherDockState();
 }
 
-class _FloatingLauncherDockState extends State<_FloatingLauncherDock> {
+class _FloatingLauncherDockState extends ConsumerState<_FloatingLauncherDock> {
   bool _isAddPressed = false;
   bool _isMenuPressed = false;
 
@@ -98,6 +106,7 @@ class _FloatingLauncherDockState extends State<_FloatingLauncherDock> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isLeftHanded = ref.watch(leftHandedModeProvider);
     final baseSurface = isDark
         ? _kDockDark.withValues(alpha: 0.94)
         : Colors.white.withValues(alpha: 0.94);
@@ -106,125 +115,120 @@ class _FloatingLauncherDockState extends State<_FloatingLauncherDock> {
         : Colors.black.withValues(alpha: 0.08);
     final textColor = isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
 
-    return Material(
-      color: Colors.transparent,
-      child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(99),
-          color: baseSurface,
-          border: Border.all(color: borderColor, width: 1),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.50 : 0.12),
-              blurRadius: 24,
-              spreadRadius: -2,
-              offset: const Offset(0, 10),
-            ),
-          ],
-        ),
+    final modulesPill = GestureDetector(
+      onTapDown: (_) => setState(() => _isMenuPressed = true),
+      onTapUp: (_) => setState(() => _isMenuPressed = false),
+      onTapCancel: () => setState(() => _isMenuPressed = false),
+      onTap: _openModulesSheet,
+      child: AnimatedScale(
+        scale: _isMenuPressed ? 0.95 : 1.0,
+        duration: const Duration(milliseconds: 110),
+        curve: Curves.easeOut,
         child: Container(
-          padding: const EdgeInsets.fromLTRB(8, 6, 6, 6),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(99),
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                Colors.white.withValues(alpha: isDark ? 0.08 : 0.65),
-                Colors.transparent,
-              ],
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // 1. Odoo-Style App Grid Launcher Trigger
-              GestureDetector(
-                onTapDown: (_) => setState(() => _isMenuPressed = true),
-                onTapUp: (_) => setState(() => _isMenuPressed = false),
-                onTapCancel: () => setState(() => _isMenuPressed = false),
-                onTap: _openModulesSheet,
-                child: AnimatedScale(
-                  scale: _isMenuPressed ? 0.95 : 1.0,
-                  duration: const Duration(milliseconds: 110),
-                  curve: Curves.easeOut,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? Colors.white.withValues(alpha: 0.06)
-                          : Colors.black.withValues(alpha: 0.045),
-                      borderRadius: BorderRadius.circular(99),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.apps_rounded,
-                          size: 19,
-                          color: textColor,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          'Modules',
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -0.2,
-                            color: textColor,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-
-              const SizedBox(width: 8),
-
-              // 2. Quick Add Circular Emerald Button (Long-press for Detailed/Transfer)
-              Tooltip(
-                message: 'Quick Log (Hold for Transfer / Split)',
-                child: GestureDetector(
-                  onTapDown: (_) => setState(() => _isAddPressed = true),
-                  onTapUp: (_) => setState(() => _isAddPressed = false),
-                  onTapCancel: () => setState(() => _isAddPressed = false),
-                  onTap: _openQuickAdd,
-                  onLongPress: _openDetailedAdd,
-                  child: AnimatedScale(
-                    scale: _isAddPressed ? 0.90 : 1.0,
-                    duration: const Duration(milliseconds: 110),
-                    curve: Curves.easeOut,
-                    child: Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: _kEmerald,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.22),
-                          width: 1,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: _kEmerald.withValues(alpha: 0.35),
-                            blurRadius: 12,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                      ),
-                      child: const Icon(
-                        Icons.add_rounded,
-                        color: Colors.white,
-                        size: 24,
-                      ),
-                    ),
-                  ),
-                ),
+            color: baseSurface,
+            border: Border.all(color: borderColor, width: 1),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: isDark ? 0.50 : 0.12),
+                blurRadius: 24,
+                spreadRadius: -2,
+                offset: const Offset(0, 10),
               ),
             ],
           ),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(99),
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Colors.white.withValues(alpha: isDark ? 0.08 : 0.65),
+                  Colors.transparent,
+                ],
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.apps_rounded,
+                  size: 20,
+                  color: textColor,
+                ),
+                const SizedBox(width: 9),
+                Text(
+                  'Modules',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.2,
+                    color: textColor,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
+      ),
+    );
+
+    final quickAddButton = Tooltip(
+      message: 'Quick Log (Hold for Transfer / Split)',
+      child: GestureDetector(
+        onTapDown: (_) => setState(() => _isAddPressed = true),
+        onTapUp: (_) => setState(() => _isAddPressed = false),
+        onTapCancel: () => setState(() => _isAddPressed = false),
+        onTap: _openQuickAdd,
+        onLongPress: _openDetailedAdd,
+        child: AnimatedScale(
+          scale: _isAddPressed ? 0.90 : 1.0,
+          duration: const Duration(milliseconds: 110),
+          curve: Curves.easeOut,
+          child: Container(
+            width: 58,
+            height: 58,
+            decoration: BoxDecoration(
+              color: _kEmerald,
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.24),
+                width: 1.2,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: _kEmerald.withValues(alpha: isDark ? 0.42 : 0.34),
+                  blurRadius: 18,
+                  offset: const Offset(0, 6),
+                ),
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: isDark ? 0.38 : 0.12),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: const Icon(
+              Icons.add_rounded,
+              color: Colors.white,
+              size: 29,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    return Material(
+      color: Colors.transparent,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: isLeftHanded
+            ? [quickAddButton, modulesPill]
+            : [modulesPill, quickAddButton],
       ),
     );
   }

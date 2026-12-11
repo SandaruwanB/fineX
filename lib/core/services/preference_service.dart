@@ -18,6 +18,7 @@ class PreferenceService {
   static const String _keyNumberSeparatorFormat = 'number_separator_format';
   static const String _keyDecimalDigits = 'decimal_digits';
   static const String _keyCurrencySpacing = 'currency_spacing';
+  static const String _keyLeftHandedMode = 'left_handed_mode';
   static const String _keyUserName = 'user_display_name';
   static const String _keyUserEmail = 'user_email_address';
   static const String _keyUserProfileImage = 'user_profile_image_path';
@@ -131,6 +132,13 @@ class PreferenceService {
 
   Future<void> setCurrencySpacingEnabled(bool enabled) async {
     await _prefs.setBool(_keyCurrencySpacing, enabled);
+  }
+
+  bool get isLeftHandedMode =>
+      _prefs.getBool(_keyLeftHandedMode) ?? false;
+
+  Future<void> setLeftHandedMode(bool enabled) async {
+    await _prefs.setBool(_keyLeftHandedMode, enabled);
   }
 
   String get userName =>
@@ -280,6 +288,22 @@ class CurrencySpacingNotifier extends StateNotifier<bool> {
 final currencySpacingProvider = StateNotifierProvider<CurrencySpacingNotifier, bool>((ref) {
   final prefService = ref.watch(preferenceServiceProvider);
   return CurrencySpacingNotifier(prefService);
+});
+
+class LeftHandedModeNotifier extends StateNotifier<bool> {
+  final PreferenceService _prefService;
+
+  LeftHandedModeNotifier(this._prefService) : super(_prefService.isLeftHandedMode);
+
+  Future<void> setLeftHanded(bool enabled) async {
+    await _prefService.setLeftHandedMode(enabled);
+    state = enabled;
+  }
+}
+
+final leftHandedModeProvider = StateNotifierProvider<LeftHandedModeNotifier, bool>((ref) {
+  final prefService = ref.watch(preferenceServiceProvider);
+  return LeftHandedModeNotifier(prefService);
 });
 
 // --- User Profile State ---
