@@ -14,7 +14,6 @@ import '../../features/auth/auth_provider.dart';
 import '../../features/transactions/presentation/add_transaction_modal.dart';
 import '../../features/transactions/presentation/fast_log_modal.dart';
 
-const _kDockDark = Color(0xFF161A22);
 const _kSheetDark = Color(0xFF14171D);
 const _kEmerald = Color(0xFF10B981);
 
@@ -107,13 +106,14 @@ class _FloatingLauncherDockState extends ConsumerState<_FloatingLauncherDock> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isLeftHanded = ref.watch(leftHandedModeProvider);
-    final baseSurface = isDark
-        ? _kDockDark.withValues(alpha: 0.94)
-        : Colors.white.withValues(alpha: 0.94);
-    final borderColor = isDark
-        ? Colors.white.withValues(alpha: 0.12)
-        : Colors.black.withValues(alpha: 0.08);
-    final textColor = isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
+    // High-contrast floating pill so Menu pops immediately above scrolling cards
+    final pillSurface = isDark
+        ? const Color(0xFF1F2736)
+        : const Color(0xFF0F172A);
+    final pillBorder = isDark
+        ? Colors.white.withValues(alpha: 0.24)
+        : Colors.white.withValues(alpha: 0.14);
+    const pillTextColor = Colors.white;
 
     final modulesPill = GestureDetector(
       onTapDown: (_) => setState(() => _isMenuPressed = true),
@@ -127,46 +127,51 @@ class _FloatingLauncherDockState extends ConsumerState<_FloatingLauncherDock> {
         child: Container(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(99),
-            color: baseSurface,
-            border: Border.all(color: borderColor, width: 1),
+            color: pillSurface,
+            border: Border.all(color: pillBorder, width: 1.2),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.50 : 0.12),
+                color: Colors.black.withValues(alpha: isDark ? 0.72 : 0.28),
                 blurRadius: 24,
-                spreadRadius: -2,
+                spreadRadius: 0,
                 offset: const Offset(0, 10),
+              ),
+              BoxShadow(
+                color: Colors.black.withValues(alpha: isDark ? 0.45 : 0.14),
+                blurRadius: 8,
+                offset: const Offset(0, 3),
               ),
             ],
           ),
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(99),
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: [
-                  Colors.white.withValues(alpha: isDark ? 0.08 : 0.65),
+                  Colors.white.withValues(alpha: 0.14),
                   Colors.transparent,
                 ],
               ),
             ),
-            child: Row(
+            child: const Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
                   Icons.apps_rounded,
                   size: 20,
-                  color: textColor,
+                  color: _kEmerald,
                 ),
-                const SizedBox(width: 9),
+                SizedBox(width: 9),
                 Text(
                   'Menu',
                   style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w800,
                     letterSpacing: -0.2,
-                    color: textColor,
+                    color: pillTextColor,
                   ),
                 ),
               ],
@@ -192,22 +197,26 @@ class _FloatingLauncherDockState extends ConsumerState<_FloatingLauncherDock> {
             width: 62,
             height: 62,
             decoration: BoxDecoration(
-              color: _kEmerald,
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF10B981), Color(0xFF059669)],
+              ),
               shape: BoxShape.circle,
               border: Border.all(
-                color: Colors.white.withValues(alpha: 0.24),
-                width: 1.2,
+                color: Colors.white.withValues(alpha: 0.38),
+                width: 1.5,
               ),
               boxShadow: [
                 BoxShadow(
-                  color: _kEmerald.withValues(alpha: isDark ? 0.42 : 0.34),
-                  blurRadius: 18,
+                  color: _kEmerald.withValues(alpha: isDark ? 0.50 : 0.42),
+                  blurRadius: 20,
                   offset: const Offset(0, 6),
                 ),
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: isDark ? 0.38 : 0.12),
-                  blurRadius: 12,
-                  offset: const Offset(0, 4),
+                  color: Colors.black.withValues(alpha: isDark ? 0.60 : 0.22),
+                  blurRadius: 14,
+                  offset: const Offset(0, 6),
                 ),
               ],
             ),
