@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/services/background_scheduler_service.dart';
 import '../../core/services/db_helper.dart';
 import '../../core/services/notification_service.dart';
 import '../accounts/accounts_provider.dart';
@@ -63,6 +64,9 @@ class ScheduledPaymentsNotifier extends StateNotifier<ScheduledPaymentsState> {
       pendingActions: actions,
       isLoading: false,
     );
+
+    final hasActive = schedules.any((s) => s.isActive);
+    await BackgroundSchedulerService.syncWorkerRegistration(hasActive);
   }
 
   Future<void> addSchedule({

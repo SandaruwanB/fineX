@@ -112,21 +112,47 @@ void callbackDispatcher() {
 }
 
 class BackgroundSchedulerService {
+  static const String _uniquePeriodicWorkName = 'finex_scheduled_payments_periodic';
+  static bool _isInitialized = false;
+
   static Future<void> initialize() => init();
 
   static Future<void> init() async {
     try {
-      await Workmanager().initialize(callbackDispatcher);
-
-      await Workmanager().registerPeriodicTask(
-        'finex_scheduled_payments_periodic',
-        scheduledPaymentsTaskKey,
-        frequency: const Duration(minutes: 15),
-        existingWorkPolicy: ExistingPeriodicWorkPolicy.keep,
-        constraints: Constraints(
-          networkType: NetworkType.notRequired,
-        ),
+      if (!_isInitialized) {
+        await Workmanager().initialize(callbackDispatcher);
+        _isInitialized = true;
+      }
+      // Only keep the background worker registered if there are active schedules
+      final schedulesData = await DbHelper.getScheduledPayments();
+      final hasActive = schedulesData.any(
+        (m) => m['is_active'] == 1 || m['is_active'] == true,
       );
+      await syncWorkerRegistration(hasActive);
+    } catch (_) {}
+  }
+
+  /// Registers the hourly background worker when active schedules exist, or
+  /// cancels it completely when none are active to eliminate idle wakeups.
+  static Future<void> syncWorkerRegistration(bool hasActiveSchedules) async {
+    try {
+      if (!_isInitialized) {
+        await Workmanager().initialize(callbackDispatcher);
+        _isInitialized = true;
+      }
+      if (hasActiveSchedules) {
+        await Workmanager().registerPeriodicTask(
+          _uniquePeriodicWorkName,
+          scheduledPaymentsTaskKey,
+          frequency: const Duration(hours: 1),
+          existingWorkPolicy: ExistingPeriodicWorkPolicy.keep,
+          constraints: Constraints(
+            networkType: NetworkType.notRequired,
+          ),
+        );
+      } else {
+        await Workmanager().cancelByUniqueName(_uniquePeriodicWorkName);
+      }
     } catch (_) {}
   }
 }

@@ -422,6 +422,11 @@ class DbHelper {
     );
   }
 
+  static Future<List<Map<String, dynamic>>> getAllTransactionSplits() async {
+    final db = await database;
+    return await db.query('transaction_splits');
+  }
+
   static Future<void> insertTransactionWithReconciliation(
     Map<String, dynamic> tx,
     List<Map<String, dynamic>> splits,

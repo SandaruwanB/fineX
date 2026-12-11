@@ -30,9 +30,11 @@ class DrawerBlurWrapper extends StatelessWidget {
       duration: const Duration(milliseconds: 260),
       curve: Curves.easeOutCubic,
       builder: (context, blurSigma, childWidget) {
-        final sigma = blurSigma > 0.01 ? blurSigma : 0.001;
+        if (blurSigma <= 0.01) {
+          return childWidget!;
+        }
         return ImageFiltered(
-          imageFilter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+          imageFilter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
           child: childWidget!,
         );
       },
