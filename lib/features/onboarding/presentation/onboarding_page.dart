@@ -49,17 +49,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     _SlideCopy(
       headline: 'Your money. Your device.\nZero servers.',
       subtext:
-          'Bank-grade local encryption keeps your net worth completely private and offline.',
+          'Your balances stay encrypted on your device, completely private and offline.',
     ),
     _SlideCopy(
       headline: 'Log expenses at the\nspeed of thought.',
       subtext:
-          'No bank-linking headaches. Clean, manual control with instant visual clarity.',
+          'Record spending in seconds with simple manual entry and clear daily totals.',
     ),
     _SlideCopy(
       headline: 'Built for clarity.\nFree forever.',
       subtext:
-          'Track loans, manage multi-currency accounts, and back up your encrypted vault anytime.',
+          'Track loans, manage accounts in any currency, and back up your vault whenever you need.',
     ),
   ];
 
@@ -1061,51 +1061,46 @@ class _FeatureBentoGrid extends StatelessWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 7,
-                          height: 7,
-                          decoration: const BoxDecoration(
-                            color: _kEmerald,
-                            shape: BoxShape.circle,
-                          ),
+                    RichText(
+                      text: TextSpan(
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                          color: textMuted,
                         ),
-                        const SizedBox(width: 6),
-                        Text(
-                          'Principal 76%',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: textPrimary,
-                            fontFeatures: const [FontFeature.tabularFigures()],
+                        children: [
+                          const TextSpan(
+                            text: 'Principal ',
+                            style: TextStyle(fontWeight: FontWeight.w500),
                           ),
-                        ),
-                      ],
+                          TextSpan(
+                            text: '76%',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              color: textPrimary,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                    Row(
-                      children: [
-                        Container(
-                          width: 7,
-                          height: 7,
-                          decoration: BoxDecoration(
-                            color: isDark
-                                ? Colors.white.withValues(alpha: 0.28)
-                                : Colors.black.withValues(alpha: 0.24),
-                            shape: BoxShape.circle,
-                          ),
+                    RichText(
+                      text: TextSpan(
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                          color: textMuted,
                         ),
-                        const SizedBox(width: 6),
-                        Text(
-                          'Interest 24%',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: textMuted,
-                            fontFeatures: const [FontFeature.tabularFigures()],
+                        children: const [
+                          TextSpan(
+                            text: 'Interest ',
+                            style: TextStyle(fontWeight: FontWeight.w500),
                           ),
-                        ),
-                      ],
+                          TextSpan(
+                            text: '24%',
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
