@@ -8,7 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../constants/app_icons.dart';
 import '../services/backup_service.dart';
 import '../services/preference_service.dart';
-import '../theme/app_theme.dart';
+import '../theme/theme_provider.dart';
 import 'responsive_layout.dart';
 import '../../features/auth/auth_provider.dart';
 import '../../features/transactions/presentation/add_transaction_modal.dart';
@@ -308,68 +308,62 @@ class _AppLauncherSheetState extends ConsumerState<_AppLauncherSheet>
     final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
     final textPrimary = isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
     final textMuted = isDark ? const Color(0xFF8B949E) : const Color(0xFF64748B);
+    final dividerColor = isDark
+        ? Colors.white.withValues(alpha: 0.08)
+        : Colors.black.withValues(alpha: 0.06);
 
     final modules = <_LauncherModule>[
       _LauncherModule(
         label: 'Overview',
         icon: AppIcons.dashboard,
-        accent: _kEmerald,
         isActive: widget.activeRoute == '/dashboard',
         onTap: () => _navigateTo('/dashboard'),
       ),
       _LauncherModule(
         label: 'Transactions',
         icon: AppIcons.history,
-        accent: AppTheme.neonBlue,
         isActive: widget.activeRoute == '/transactions' || widget.activeRoute == '/tax',
         onTap: () => _navigateTo('/transactions'),
       ),
       _LauncherModule(
         label: 'Accounts',
         icon: AppIcons.accounts,
-        accent: const Color(0xFF3B82F6),
         isActive: widget.activeRoute == '/accounts',
         onTap: () => _navigateTo('/accounts'),
       ),
       _LauncherModule(
         label: 'Schedules',
         icon: AppIcons.schedules,
-        accent: AppTheme.goldAccent,
         isActive: widget.activeRoute == '/schedules',
         onTap: () => _navigateTo('/schedules'),
       ),
       _LauncherModule(
         label: 'Analytics',
         icon: AppIcons.analytics,
-        accent: AppTheme.electricIndigo,
         isActive: widget.activeRoute == '/analytics',
         onTap: () => _navigateTo('/analytics'),
       ),
       _LauncherModule(
         label: 'Categories',
         icon: AppIcons.categories,
-        accent: AppTheme.purpleAccent,
         isActive: widget.activeRoute == '/categories',
         onTap: () => _navigateTo('/categories'),
       ),
       _LauncherModule(
         label: 'Backup',
         icon: Icons.folder_zip_outlined,
-        accent: const Color(0xFF14B8A6),
         isActive: false,
         onTap: _handleBackupTap,
       ),
       _LauncherModule(
         label: authState.isPinSetup ? 'Lock Vault' : 'Security',
         icon: authState.isPinSetup ? Icons.lock_outline_rounded : Icons.shield_outlined,
-        accent: AppTheme.copperAccent,
         isActive: false,
         onTap: _handleSecurityTap,
       ),
       _LauncherModule(
         label: 'Settings',
         icon: AppIcons.settings,
-        accent: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
         isActive: widget.activeRoute == '/settings',
         onTap: () => _navigateTo('/settings'),
       ),
@@ -382,8 +376,8 @@ class _AppLauncherSheetState extends ConsumerState<_AppLauncherSheet>
         child: Container(
           decoration: BoxDecoration(
             color: isDark
-                ? _kSheetDark.withValues(alpha: 0.86)
-                : Colors.white.withValues(alpha: 0.90),
+                ? _kSheetDark.withValues(alpha: 0.90)
+                : Colors.white.withValues(alpha: 0.94),
             borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
             border: Border(
               top: BorderSide(
@@ -400,55 +394,99 @@ class _AppLauncherSheetState extends ConsumerState<_AppLauncherSheet>
             children: [
               // Minimalist Drag Handle
               Container(
-                width: 38,
+                width: 36,
                 height: 4,
                 decoration: BoxDecoration(
                   color: isDark
-                      ? Colors.white.withValues(alpha: 0.20)
-                      : Colors.black.withValues(alpha: 0.16),
+                      ? Colors.white.withValues(alpha: 0.18)
+                      : Colors.black.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(99),
                 ),
               ),
               const SizedBox(height: 16),
 
-              // Sheet Header
+              // Executive Header Row (Title + Quick Theme Toggle)
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    'fineX',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.3,
-                      color: textPrimary,
-                    ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'fineX',
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.4,
+                          color: textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Quick Navigation',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w500,
+                          color: textMuted,
+                        ),
+                      ),
+                    ],
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: _kEmerald.withValues(alpha: isDark ? 0.14 : 0.10),
-                      borderRadius: BorderRadius.circular(99),
-                      border: Border.all(
-                        color: _kEmerald.withValues(alpha: 0.32),
-                        width: 0.8,
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? Colors.white.withValues(alpha: 0.05)
+                              : Colors.black.withValues(alpha: 0.04),
+                          borderRadius: BorderRadius.circular(99),
+                          border: Border.all(color: dividerColor, width: 1),
+                        ),
+                        child: Text(
+                          'Local Vault',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w600,
+                            color: textMuted,
+                          ),
+                        ),
                       ),
-                    ),
-                    child: const Text(
-                      'Local Vault',
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w700,
-                        color: _kEmerald,
+                      const SizedBox(width: 8),
+                      InkWell(
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          ref.read(themeProvider.notifier).toggleTheme();
+                        },
+                        borderRadius: BorderRadius.circular(10),
+                        child: Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? Colors.white.withValues(alpha: 0.06)
+                                : Colors.black.withValues(alpha: 0.04),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: dividerColor, width: 1),
+                          ),
+                          child: Icon(
+                            isDark ? AppIcons.lightMode : AppIcons.darkMode,
+                            size: 16,
+                            color: textPrimary,
+                          ),
+                        ),
                       ),
-                    ),
+                    ],
                   ),
                 ],
               ),
 
-              const SizedBox(height: 20),
+              const SizedBox(height: 14),
+              Container(height: 1, color: dividerColor),
+              const SizedBox(height: 18),
 
-              // 3-Column Squircle Grid with Staggered Motion
+              // 3-Column Monochrome Executive Squircle Grid
               GridView.count(
                 crossAxisCount: 3,
                 shrinkWrap: true,
@@ -468,7 +506,7 @@ class _AppLauncherSheetState extends ConsumerState<_AppLauncherSheet>
                   return FadeTransition(
                     opacity: anim,
                     child: ScaleTransition(
-                      scale: Tween<double>(begin: 0.90, end: 1.0).animate(anim),
+                      scale: Tween<double>(begin: 0.92, end: 1.0).animate(anim),
                       child: _LauncherModuleTile(
                         module: module,
                         isDark: isDark,
@@ -490,14 +528,12 @@ class _AppLauncherSheetState extends ConsumerState<_AppLauncherSheet>
 class _LauncherModule {
   final String label;
   final IconData icon;
-  final Color accent;
   final bool isActive;
   final VoidCallback onTap;
 
   const _LauncherModule({
     required this.label,
     required this.icon,
-    required this.accent,
     required this.isActive,
     required this.onTap,
   });
@@ -519,60 +555,71 @@ class _LauncherModuleTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isActive = module.isActive;
+    // Uniform monochrome icon color for a clean, executive look; emerald only for active module
+    final commonIconColor = isDark
+        ? const Color(0xFFE2E8F0)
+        : const Color(0xFF1E293B);
     final tileBg = isActive
-        ? _kEmerald.withValues(alpha: isDark ? 0.16 : 0.12)
+        ? _kEmerald.withValues(alpha: isDark ? 0.14 : 0.10)
         : (isDark
-            ? Colors.white.withValues(alpha: 0.05)
-            : Colors.black.withValues(alpha: 0.035));
+            ? Colors.white.withValues(alpha: 0.045)
+            : const Color(0xFFF8FAFC));
     final tileBorder = isActive
-        ? _kEmerald.withValues(alpha: 0.65)
+        ? _kEmerald.withValues(alpha: 0.60)
         : (isDark
-            ? Colors.white.withValues(alpha: 0.10)
+            ? Colors.white.withValues(alpha: 0.09)
             : Colors.black.withValues(alpha: 0.07));
 
-    return GestureDetector(
-      onTap: module.onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            width: 64,
-            height: 64,
-            decoration: BoxDecoration(
-              color: tileBg,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: tileBorder, width: isActive ? 1.4 : 1.0),
-              boxShadow: isActive
-                  ? [
-                      BoxShadow(
-                        color: _kEmerald.withValues(alpha: 0.22),
-                        blurRadius: 14,
-                        offset: const Offset(0, 4),
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: module.onTap,
+        borderRadius: BorderRadius.circular(18),
+        splashColor: (isActive ? _kEmerald : commonIconColor).withValues(alpha: 0.08),
+        highlightColor: Colors.transparent,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 60,
+              height: 60,
+              decoration: BoxDecoration(
+                color: tileBg,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: tileBorder, width: isActive ? 1.3 : 1.0),
+                gradient: isActive
+                    ? null
+                    : LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Colors.white.withValues(alpha: isDark ? 0.05 : 0.8),
+                          Colors.transparent,
+                        ],
                       ),
-                    ]
-                  : null,
+              ),
+              child: Icon(
+                module.icon,
+                size: 24,
+                color: isActive ? _kEmerald : commonIconColor,
+              ),
             ),
-            child: Icon(
-              module.icon,
-              size: 26,
-              color: isActive ? _kEmerald : module.accent,
+            const SizedBox(height: 8),
+            Text(
+              module.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
+                letterSpacing: -0.1,
+                color: isActive ? _kEmerald : textPrimary,
+              ),
             ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            module.label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
-              color: isActive ? _kEmerald : textPrimary,
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
