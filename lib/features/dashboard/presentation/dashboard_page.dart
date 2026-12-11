@@ -7,12 +7,10 @@ import '../../../core/constants/app_icons.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/theme_provider.dart';
 import '../../../core/services/preference_service.dart';
-import '../../../core/widgets/main_drawer.dart';
-import '../../../core/widgets/app_bottom_nav_bar.dart';
 import '../../../core/widgets/app_components.dart';
 import '../../../core/widgets/currency_display.dart';
 import '../../../core/widgets/fade_slide_transition.dart';
-import '../../../core/widgets/drawer_blur_wrapper.dart';
+import '../../../core/widgets/responsive_layout.dart';
 import '../../accounts/accounts_provider.dart';
 import '../../categories/categories_provider.dart';
 import '../../scheduled_payments/scheduled_payments_provider.dart';
@@ -29,8 +27,6 @@ class DashboardPage extends ConsumerStatefulWidget {
 }
 
 class _DashboardPageState extends ConsumerState<DashboardPage> {
-  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
-  bool _isDrawerOpen = false;
   DateTime? _lastBackPressTime;
 
   void _openFastLog({String flow = 'OUTFLOW'}) {
@@ -312,18 +308,10 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
         }
       },
       child: Scaffold(
-        key: _scaffoldKey,
-        drawer: const MainDrawer(activeRoute: '/dashboard'),
-        bottomNavigationBar: const AppBottomNavBar(activeRoute: '/dashboard'),
-        drawerScrimColor: AppTheme.drawerScrim(isDark),
-        onDrawerChanged: (isOpen) {
-          if (_isDrawerOpen != isOpen) {
-            setState(() => _isDrawerOpen = isOpen);
-          }
-        },
         appBar: AppBar(
-        leading: AppDrawerMenuButton(scaffoldKey: _scaffoldKey),
-        title: Row(
+          automaticallyImplyLeading: false,
+          titleSpacing: 20,
+          title: Row(
           children: [
             Text(
               'fineX',
@@ -378,8 +366,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
           ),
         ],
       ),
-      body: DrawerBlurWrapper(
-        isDrawerOpen: _isDrawerOpen,
+      body: ResponsiveCenter(
         child: SafeArea(
           bottom: false,
           child: RefreshIndicator(
@@ -401,16 +388,23 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                       const SizedBox(height: 14),
                     ],
 
-                    // Wealth Hub Hero: Net Worth with Integrated Sparkline Curve
+                    // Wealth Hub Hero: Net Worth with Integrated Sparkline Curve (1-tap -> Accounts)
                     FadeSlideTransition(
                       delay: Duration.zero,
-                      child: _buildWealthHeroUnit(
-                        isDark,
-                        totalNetWorth,
-                        liquidTotal,
-                        liabilityTotal,
-                        monthlyGrowthRate,
-                        sparklineSpots,
+                      child: InkWell(
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          context.go('/accounts');
+                        },
+                        borderRadius: BorderRadius.circular(26),
+                        child: _buildWealthHeroUnit(
+                          isDark,
+                          totalNetWorth,
+                          liquidTotal,
+                          liabilityTotal,
+                          monthlyGrowthRate,
+                          sparklineSpots,
+                        ),
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -602,7 +596,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 24),
+                    SizedBox(height: MediaQuery.viewPaddingOf(context).bottom + 104),
                   ],
                 ),
               ),

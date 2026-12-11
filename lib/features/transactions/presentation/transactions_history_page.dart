@@ -8,12 +8,10 @@ import 'package:intl/intl.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/services/preference_service.dart';
-import '../../../core/widgets/main_drawer.dart';
-import '../../../core/widgets/app_bottom_nav_bar.dart';
 import '../../../core/widgets/app_components.dart';
 import '../../../core/widgets/currency_display.dart';
 import '../../../core/widgets/fade_slide_transition.dart';
-import '../../../core/widgets/drawer_blur_wrapper.dart';
+import '../../../core/widgets/responsive_layout.dart';
 import '../transactions_provider.dart';
 import '../transaction_model.dart';
 import 'add_transaction_modal.dart';
@@ -36,9 +34,6 @@ class TransactionsHistoryPage extends ConsumerStatefulWidget {
 }
 
 class _TransactionsHistoryPageState extends ConsumerState<TransactionsHistoryPage> {
-  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
-  bool _isDrawerOpen = false;
-
   HistoryTimeHorizon _selectedHorizon = HistoryTimeHorizon.pastYear;
   DateTimeRange? _customDateRange;
   String _selectedFlow = 'ALL'; // 'ALL', 'INFLOW' (Credit), 'OUTFLOW' (Debit), 'TRANSFER'
@@ -433,17 +428,8 @@ class _TransactionsHistoryPageState extends ConsumerState<TransactionsHistoryPag
         }
       },
       child: Scaffold(
-        key: _scaffoldKey,
-        drawer: const MainDrawer(activeRoute: '/transactions'),
-        bottomNavigationBar: const AppBottomNavBar(activeRoute: '/transactions'),
-        drawerScrimColor: AppTheme.drawerScrim(isDark),
-        onDrawerChanged: (isOpen) {
-          if (_isDrawerOpen != isOpen) {
-            setState(() => _isDrawerOpen = isOpen);
-          }
-        },
         appBar: AppBar(
-          leading: AppDrawerMenuButton(scaffoldKey: _scaffoldKey),
+          leading: const AppBackButton(),
           title: const Text('Transaction History'),
           actions: [
             IconButton(
@@ -467,9 +453,9 @@ class _TransactionsHistoryPageState extends ConsumerState<TransactionsHistoryPag
             const SizedBox(width: 6),
           ],
         ),
-        body: DrawerBlurWrapper(
-          isDrawerOpen: _isDrawerOpen,
+        body: ResponsiveCenter(
           child: SafeArea(
+            bottom: false,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20.0),
               child: Column(
@@ -744,6 +730,9 @@ class _TransactionsHistoryPageState extends ConsumerState<TransactionsHistoryPag
                           )
                         : ListView.builder(
                             physics: const BouncingScrollPhysics(),
+                            padding: EdgeInsets.only(
+                              bottom: MediaQuery.viewPaddingOf(context).bottom + 104,
+                            ),
                             itemCount: sortedDateKeys.length,
                             itemBuilder: (context, dateIndex) {
                               final dateKey = sortedDateKeys[dateIndex];

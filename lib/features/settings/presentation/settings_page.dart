@@ -7,10 +7,8 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/theme_provider.dart';
-import '../../../core/widgets/main_drawer.dart';
-import '../../../core/widgets/app_bottom_nav_bar.dart';
 import '../../../core/widgets/app_components.dart';
-import '../../../core/widgets/drawer_blur_wrapper.dart';
+import '../../../core/widgets/responsive_layout.dart';
 import '../../auth/auth_provider.dart';
 import '../../../core/services/local_auth_service.dart';
 import '../../../core/services/backup_service.dart';
@@ -26,8 +24,6 @@ class SettingsPage extends ConsumerStatefulWidget {
 }
 
 class _SettingsPageState extends ConsumerState<SettingsPage> {
-  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
-  bool _isDrawerOpen = false;
 
   void _showEditProfileModal(BuildContext context, UserProfile profile) {
     final nameController = TextEditingController(text: profile.name);
@@ -340,25 +336,21 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         }
       },
       child: Scaffold(
-        key: _scaffoldKey,
-        drawer: const MainDrawer(activeRoute: '/settings'),
-        bottomNavigationBar: const AppBottomNavBar(activeRoute: '/settings'),
-        drawerScrimColor: AppTheme.drawerScrim(isDark),
-        onDrawerChanged: (isOpen) {
-          if (_isDrawerOpen != isOpen) {
-            setState(() => _isDrawerOpen = isOpen);
-          }
-        },
         appBar: AppBar(
-          leading: AppDrawerMenuButton(scaffoldKey: _scaffoldKey),
+          leading: const AppBackButton(),
           title: const Text('Settings'),
         ),
-      body: DrawerBlurWrapper(
-        isDrawerOpen: _isDrawerOpen,
+      body: ResponsiveCenter(
         child: SafeArea(
+        bottom: false,
         child: ListView(
           physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 16.0),
+          padding: EdgeInsets.fromLTRB(
+            20.0,
+            16.0,
+            20.0,
+            MediaQuery.viewPaddingOf(context).bottom + 104,
+          ),
           children: [
             // Minimal Google Style Profile Header with Interactive Editing
             Container(

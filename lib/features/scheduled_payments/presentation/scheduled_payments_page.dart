@@ -4,11 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/app_components.dart';
 import '../../../core/widgets/currency_display.dart';
 import '../../../core/widgets/fade_slide_transition.dart';
-import '../../../core/widgets/main_drawer.dart';
-import '../../../core/widgets/app_bottom_nav_bar.dart';
-import '../../../core/widgets/app_components.dart';
 import '../../../core/widgets/responsive_layout.dart';
 import '../../accounts/accounts_provider.dart';
 import '../../categories/categories_provider.dart';
@@ -24,7 +22,6 @@ class ScheduledPaymentsPage extends ConsumerStatefulWidget {
 }
 
 class _ScheduledPaymentsPageState extends ConsumerState<ScheduledPaymentsPage> {
-  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   String _selectedFilter = 'ALL'; // 'ALL', 'DAILY', 'MONTHLY', 'ANNUALLY'
 
   @override
@@ -40,13 +37,9 @@ class _ScheduledPaymentsPageState extends ConsumerState<ScheduledPaymentsPage> {
     }).toList();
 
     return Scaffold(
-      key: _scaffoldKey,
-      drawer: const MainDrawer(activeRoute: '/schedules'),
-      bottomNavigationBar: const AppBottomNavBar(activeRoute: '/schedules'),
-      drawerScrimColor: AppTheme.drawerScrim(isDark),
       backgroundColor: AppTheme.bg(isDark),
       appBar: AppBar(
-        leading: AppDrawerMenuButton(scaffoldKey: _scaffoldKey),
+        leading: const AppBackButton(),
         title: Text(
           'Payment Schedules',
           style: TextStyle(
@@ -84,18 +77,20 @@ class _ScheduledPaymentsPageState extends ConsumerState<ScheduledPaymentsPage> {
               }
             },
           ),
+          IconButton(
+            tooltip: 'New Schedule',
+            icon: Container(
+              padding: const EdgeInsets.all(7),
+              decoration: BoxDecoration(
+                color: AppTheme.emeraldGreen,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Icon(Icons.add_rounded, size: 18, color: Colors.white),
+            ),
+            onPressed: () => _showAddEditScheduleModal(context),
+          ),
           const SizedBox(width: 8),
         ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showAddEditScheduleModal(context),
-        backgroundColor: AppTheme.emeraldGreen,
-        foregroundColor: Colors.white,
-        icon: const Icon(Icons.add_rounded, size: 22),
-        label: const Text(
-          'New Schedule',
-          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
-        ),
       ),
       body: ResponsiveCenter(
         maxWidth: AppBreakpoints.maxContentWidth,
@@ -103,7 +98,7 @@ class _ScheduledPaymentsPageState extends ConsumerState<ScheduledPaymentsPage> {
           onRefresh: () => ref.read(scheduledPaymentsProvider.notifier).loadAll(),
           child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
-          padding: EdgeInsets.fromLTRB(16, 12, 16, MediaQuery.of(context).padding.bottom + 90),
+          padding: EdgeInsets.fromLTRB(16, 12, 16, MediaQuery.viewPaddingOf(context).bottom + 104),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

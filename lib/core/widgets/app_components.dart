@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
-import '../constants/app_icons.dart';
+import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import '../theme/app_theme.dart';
 
-/// Consistent AppBar leading drawer menu button used across all main screens.
-class AppDrawerMenuButton extends StatelessWidget {
-  final GlobalKey<ScaffoldState> scaffoldKey;
+/// Minimalist AppBar back button used on module sub-pages to return to Overview.
+class AppBackButton extends StatelessWidget {
+  final VoidCallback? onTap;
 
-  const AppDrawerMenuButton({super.key, required this.scaffoldKey});
+  const AppBackButton({super.key, this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -15,7 +16,16 @@ class AppDrawerMenuButton extends StatelessWidget {
       padding: const EdgeInsets.only(left: 16.0),
       child: Center(
         child: InkWell(
-          onTap: () => scaffoldKey.currentState?.openDrawer(),
+          onTap: () {
+            HapticFeedback.selectionClick();
+            if (onTap != null) {
+              onTap!();
+            } else if (context.canPop()) {
+              context.pop();
+            } else {
+              context.go('/dashboard');
+            }
+          },
           borderRadius: BorderRadius.circular(12),
           child: Container(
             padding: const EdgeInsets.all(8),
@@ -25,8 +35,8 @@ class AppDrawerMenuButton extends StatelessWidget {
               border: Border.all(color: AppTheme.border(isDark)),
             ),
             child: Icon(
-              AppIcons.menu,
-              size: 20,
+              Icons.arrow_back_rounded,
+              size: 19,
               color: AppTheme.textPrimary(isDark),
             ),
           ),

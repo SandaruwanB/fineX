@@ -3,12 +3,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/main_drawer.dart';
-import '../../../core/widgets/app_bottom_nav_bar.dart';
 import '../../../core/widgets/app_components.dart';
 import '../../../core/widgets/currency_display.dart';
 import '../../../core/widgets/fade_slide_transition.dart';
-import '../../../core/widgets/drawer_blur_wrapper.dart';
+import '../../../core/widgets/responsive_layout.dart';
 import '../accounts_provider.dart';
 import '../../transactions/transactions_provider.dart';
 
@@ -20,8 +18,6 @@ class AccountsPage extends ConsumerStatefulWidget {
 }
 
 class _AccountsPageState extends ConsumerState<AccountsPage> {
-  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
-  bool _isDrawerOpen = false;
 
   void _showAddAccountBottomSheet() {
     final nameController = TextEditingController();
@@ -758,17 +754,8 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
         }
       },
       child: Scaffold(
-        key: _scaffoldKey,
-        drawer: const MainDrawer(activeRoute: '/accounts'),
-        bottomNavigationBar: const AppBottomNavBar(activeRoute: '/accounts'),
-        drawerScrimColor: AppTheme.drawerScrim(isDark),
-        onDrawerChanged: (isOpen) {
-          if (_isDrawerOpen != isOpen) {
-            setState(() => _isDrawerOpen = isOpen);
-          }
-        },
         appBar: AppBar(
-          leading: AppDrawerMenuButton(scaffoldKey: _scaffoldKey),
+          leading: const AppBackButton(),
           title: const Text('Accounts & Cards'),
           actions: [
             IconButton(
@@ -779,9 +766,9 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
             const SizedBox(width: 8),
           ],
         ),
-        body: DrawerBlurWrapper(
-          isDrawerOpen: _isDrawerOpen,
+        body: ResponsiveCenter(
           child: SafeArea(
+            bottom: false,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20.0),
               child: Column(
@@ -945,6 +932,9 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
                             )
                           : ListView.builder(
                               physics: const BouncingScrollPhysics(),
+                              padding: EdgeInsets.only(
+                                bottom: MediaQuery.viewPaddingOf(context).bottom + 104,
+                              ),
                               itemCount: accounts.length,
                               itemBuilder: (context, index) {
                                 final account = accounts[index];

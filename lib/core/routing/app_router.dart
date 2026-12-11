@@ -8,6 +8,7 @@ import '../../features/auth/presentation/lock_page.dart';
 import '../../features/auth/presentation/pin_setup_page.dart';
 import '../../features/dashboard/presentation/dashboard_page.dart';
 import '../../features/onboarding/presentation/onboarding_page.dart';
+import '../widgets/odoo_launcher_shell.dart';
 import '../widgets/splash_page.dart';
 
 import '../../features/accounts/presentation/accounts_page.dart';
@@ -108,37 +109,45 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const BiometricsSetupPage(),
       ),
       GoRoute(path: '/lock', builder: (context, state) => const LockPage()),
-      GoRoute(
-        path: '/dashboard',
-        pageBuilder: (context, state) => _buildFadePage(state, const DashboardPage()),
-      ),
-      GoRoute(
-        path: '/accounts',
-        pageBuilder: (context, state) => _buildFadePage(state, const AccountsPage()),
-      ),
-      GoRoute(
-        path: '/categories',
-        pageBuilder: (context, state) => _buildFadePage(state, const CategoriesPage()),
-      ),
-      GoRoute(
-        path: '/analytics',
-        pageBuilder: (context, state) => _buildFadePage(state, const AnalyticsPage()),
-      ),
-      GoRoute(
-        path: '/transactions',
-        pageBuilder: (context, state) => _buildFadePage(state, const TransactionsHistoryPage()),
-      ),
-      GoRoute(
-        path: '/tax',
-        pageBuilder: (context, state) => _buildFadePage(state, const TransactionsHistoryPage()),
-      ),
-      GoRoute(
-        path: '/schedules',
-        pageBuilder: (context, state) => _buildFadePage(state, const ScheduledPaymentsPage()),
-      ),
-      GoRoute(
-        path: '/settings',
-        pageBuilder: (context, state) => _buildFadePage(state, const SettingsPage()),
+      ShellRoute(
+        builder: (context, state, child) => FineXShell(
+          activeRoute: state.matchedLocation,
+          child: child,
+        ),
+        routes: [
+          GoRoute(
+            path: '/dashboard',
+            pageBuilder: (context, state) => _buildFadePage(state, const DashboardPage()),
+          ),
+          GoRoute(
+            path: '/accounts',
+            pageBuilder: (context, state) => _buildFadePage(state, const AccountsPage()),
+          ),
+          GoRoute(
+            path: '/categories',
+            pageBuilder: (context, state) => _buildFadePage(state, const CategoriesPage()),
+          ),
+          GoRoute(
+            path: '/analytics',
+            pageBuilder: (context, state) => _buildFadePage(state, const AnalyticsPage()),
+          ),
+          GoRoute(
+            path: '/transactions',
+            pageBuilder: (context, state) => _buildFadePage(state, const TransactionsHistoryPage()),
+          ),
+          GoRoute(
+            path: '/tax',
+            pageBuilder: (context, state) => _buildFadePage(state, const TransactionsHistoryPage()),
+          ),
+          GoRoute(
+            path: '/schedules',
+            pageBuilder: (context, state) => _buildFadePage(state, const ScheduledPaymentsPage()),
+          ),
+          GoRoute(
+            path: '/settings',
+            pageBuilder: (context, state) => _buildFadePage(state, const SettingsPage()),
+          ),
+        ],
       ),
     ],
   );

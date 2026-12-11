@@ -5,12 +5,10 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/app_components.dart';
 import '../../../core/widgets/currency_display.dart';
 import '../../../core/widgets/fade_slide_transition.dart';
-import '../../../core/widgets/drawer_blur_wrapper.dart';
-import '../../../core/widgets/main_drawer.dart';
-import '../../../core/widgets/app_bottom_nav_bar.dart';
-import '../../../core/widgets/app_components.dart';
+import '../../../core/widgets/responsive_layout.dart';
 import '../../categories/categories_provider.dart';
 import '../../transactions/transaction_model.dart';
 import '../../transactions/transactions_provider.dart';
@@ -31,12 +29,10 @@ class AnalyticsPage extends ConsumerStatefulWidget {
 }
 
 class _AnalyticsPageState extends ConsumerState<AnalyticsPage> {
-  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   AnalyticsHorizon _selectedHorizon = AnalyticsHorizon.past30Days;
   String _selectedFlow = 'EXPENSE'; // 'EXPENSE' | 'INCOME'
   String _chartViewType = 'DONUT'; // 'DONUT' | 'TREND'
   int _touchedDonutIndex = -1;
-  bool _isDrawerOpen = false;
 
   @override
   Widget build(BuildContext context) {
@@ -133,17 +129,8 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage> {
         }
       },
       child: Scaffold(
-        key: _scaffoldKey,
-        drawer: const MainDrawer(activeRoute: '/analytics'),
-        bottomNavigationBar: const AppBottomNavBar(activeRoute: '/analytics'),
-        drawerScrimColor: AppTheme.drawerScrim(isDark),
-        onDrawerChanged: (isOpen) {
-          if (_isDrawerOpen != isOpen) {
-            setState(() => _isDrawerOpen = isOpen);
-          }
-        },
         appBar: AppBar(
-          leading: AppDrawerMenuButton(scaffoldKey: _scaffoldKey),
+          leading: const AppBackButton(),
           title: const Text('Analytics'),
           actions: [
             IconButton(
@@ -158,13 +145,18 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage> {
             const SizedBox(width: 8),
           ],
         ),
-        body: DrawerBlurWrapper(
-          isDrawerOpen: _isDrawerOpen,
+        body: ResponsiveCenter(
           child: SafeArea(
+            bottom: false,
             child: SingleChildScrollView(
               physics: const BouncingScrollPhysics(),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 14.0),
+                padding: EdgeInsets.fromLTRB(
+                  20.0,
+                  14.0,
+                  20.0,
+                  MediaQuery.viewPaddingOf(context).bottom + 104,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [

@@ -3,12 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/main_drawer.dart';
-import '../../../core/widgets/app_bottom_nav_bar.dart';
 import '../../../core/widgets/app_components.dart';
 import '../../../core/widgets/currency_display.dart';
 import '../../../core/widgets/fade_slide_transition.dart';
-import '../../../core/widgets/drawer_blur_wrapper.dart';
+import '../../../core/widgets/responsive_layout.dart';
 import '../categories_provider.dart';
 
 class CategoriesPage extends ConsumerStatefulWidget {
@@ -19,8 +17,6 @@ class CategoriesPage extends ConsumerStatefulWidget {
 }
 
 class _CategoriesPageState extends ConsumerState<CategoriesPage> with SingleTickerProviderStateMixin {
-  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
-  bool _isDrawerOpen = false;
   late TabController _tabController;
 
   static final List<IconData> _availableIcons = [
@@ -509,17 +505,8 @@ class _CategoriesPageState extends ConsumerState<CategoriesPage> with SingleTick
         }
       },
       child: Scaffold(
-        key: _scaffoldKey,
-        drawer: const MainDrawer(activeRoute: '/categories'),
-        bottomNavigationBar: const AppBottomNavBar(activeRoute: '/categories'),
-        drawerScrimColor: AppTheme.drawerScrim(isDark),
-        onDrawerChanged: (isOpen) {
-          if (_isDrawerOpen != isOpen) {
-            setState(() => _isDrawerOpen = isOpen);
-          }
-        },
         appBar: AppBar(
-          leading: AppDrawerMenuButton(scaffoldKey: _scaffoldKey),
+          leading: const AppBackButton(),
           title: const Text('Categories & Budgets'),
           actions: [
             IconButton(
@@ -537,8 +524,7 @@ class _CategoriesPageState extends ConsumerState<CategoriesPage> with SingleTick
             ],
           ),
         ),
-        body: DrawerBlurWrapper(
-          isDrawerOpen: _isDrawerOpen,
+        body: ResponsiveCenter(
           child: TabBarView(
             controller: _tabController,
             children: [
@@ -758,6 +744,9 @@ class _CategoriesPageState extends ConsumerState<CategoriesPage> with SingleTick
                     )
                   : ListView.builder(
                       physics: const BouncingScrollPhysics(),
+                      padding: EdgeInsets.only(
+                        bottom: MediaQuery.viewPaddingOf(context).bottom + 104,
+                      ),
                       itemCount: typeCategories.length,
                       itemBuilder: (context, index) {
                         final category = typeCategories[index];
