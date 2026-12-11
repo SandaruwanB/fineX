@@ -16,8 +16,8 @@ void main() {
     });
 
     test('Default user profile values', () {
-      expect(prefService.userName, 'Sandaruwan B.');
-      expect(prefService.userEmail, 'sandaruwan@finex.vault');
+      expect(prefService.userName, 'fineX User');
+      expect(prefService.userEmail, 'Local Offline Vault');
       expect(prefService.userProfileImage, '');
     });
 
