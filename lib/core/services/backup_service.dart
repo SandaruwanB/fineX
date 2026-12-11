@@ -10,6 +10,8 @@ import 'package:share_plus/share_plus.dart';
 import 'db_helper.dart';
 import '../../features/accounts/accounts_provider.dart';
 import '../../features/categories/categories_provider.dart';
+import '../../features/transactions/transactions_provider.dart';
+import '../../features/scheduled_payments/scheduled_payments_provider.dart';
 
 class BackupService {
     static Future<bool> exportBackup(BuildContext context) async {
@@ -78,6 +80,8 @@ class BackupService {
 
             await ref.read(accountsProvider.notifier).loadAccounts();
             await ref.read(categoriesProvider.notifier).loadCategories();
+            await ref.read(transactionsProvider.notifier).loadTransactions();
+            await ref.read(scheduledPaymentsProvider.notifier).loadAll();
 
             return true;
         } catch (e) {

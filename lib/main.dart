@@ -1,18 +1,44 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/routing/app_router.dart';
 import 'core/services/preference_service.dart';
+import 'core/services/notification_service.dart';
+import 'core/services/background_scheduler_service.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_provider.dart';
 import 'features/auth/auth_provider.dart';
+import 'features/scheduled_payments/scheduled_payments_provider.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  // Offline-first: load bundled Google Fonts from assets/google_fonts without HTTP requests
+  GoogleFonts.config.allowRuntimeFetching = false;
+
+  // Modern Edge-to-Edge system UI (Android 15+ ready)
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  SystemChrome.setSystemUIOverlayStyle(
+    const SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      systemNavigationBarColor: Colors.transparent,
+      systemNavigationBarDividerColor: Colors.transparent,
+    ),
+  );
+
   // Pre-initialize SharedPreferences for synchronous provider read
   final sharedPreferences = await SharedPreferences.getInstance();
+
+  // Initialize notifications & background recurring scheduler worker
+  try {
+    await NotificationService.initialize();
+    await BackgroundSchedulerService.initialize();
+  } catch (e) {
+    debugPrint('Error initializing background services: $e');
+  }
 
   runApp(
     ProviderScope(
@@ -65,6 +91,9 @@ class _AppLifecycleObserverState extends ConsumerState<AppLifecycleObserver> wit
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.read(scheduledPaymentsProvider.notifier).processDuePayments();
+    });
   }
 
   @override
@@ -75,7 +104,13 @@ class _AppLifecycleObserverState extends ConsumerState<AppLifecycleObserver> wit
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused || state == AppLifecycleState.inactive) {
+    if (state == AppLifecycleState.resumed) {
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+      // Auto-check any due payments on app resume
+      ref.read(scheduledPaymentsProvider.notifier).processDuePayments();
+    } else if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
       final isAutoLockEnabled = ref.read(autoLockProvider);
       if (isAutoLockEnabled) {
         ref.read(authProvider.notifier).logout();

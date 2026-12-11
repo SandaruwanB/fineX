@@ -66,11 +66,54 @@ class TransactionsNotifier extends StateNotifier<List<Transaction>> {
     await _ref.read(accountsProvider.notifier).loadAccounts();
   }
 
-  Future<void> deleteTransaction(String id) async {
-    await DbHelper.deleteTransactionWithReconciliation(id);
-    
-    await loadTransactions();
+  Future<void> updateTransaction({
+    required String id,
+    required String flowDirection,
+    required String transactionType,
+    required double amount,
+    String? categoryId,
+    required String accountId,
+    String? transferTargetAccountId,
+    required double baseCurrencyAmount,
+    required double exchangeRate,
+    required DateTime timestamp,
+    String? description,
+    bool isTaxDeductible = false,
+    List<TransactionSplit> splits = const [],
+  }) async {
+    final transaction = Transaction(
+      id: id,
+      flowDirection: flowDirection,
+      transactionType: transactionType,
+      amount: amount,
+      categoryId: categoryId,
+      accountId: accountId,
+      transferTargetAccountId: transferTargetAccountId,
+      baseCurrencyAmount: baseCurrencyAmount,
+      exchangeRate: exchangeRate,
+      timestamp: timestamp,
+      description: description,
+      isTaxDeductible: isTaxDeductible,
+    );
 
+    final mappedSplits = splits.map((s) => s.copyWith(transactionId: id)).toList();
+
+    await DbHelper.updateTransactionWithReconciliation(
+      transaction.toMap(),
+      mappedSplits.map((s) => s.toMap()).toList(),
+    );
+
+    await loadTransactions();
+    await _ref.read(accountsProvider.notifier).loadAccounts();
+  }
+
+  Future<void> deleteTransaction(String id) async {
+    // Optimistically remove synchronously so Dismissible widgets leave the tree immediately
+    state = state.where((tx) => tx.id != id).toList();
+
+    await DbHelper.deleteTransactionWithReconciliation(id);
+
+    await loadTransactions();
     await _ref.read(accountsProvider.notifier).loadAccounts();
   }
 

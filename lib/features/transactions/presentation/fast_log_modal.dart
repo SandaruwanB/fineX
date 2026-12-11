@@ -137,18 +137,23 @@ class _FastLogModalState extends ConsumerState<FastLogModal> {
     final accounts = ref.watch(accountsProvider);
     final categories = ref.watch(categoriesProvider);
 
-    // Filter categories by flow
-    final filteredCategories = categories.where((c) => c.categoryType == _flowDirection).toList();
-    final topCategories = filteredCategories.take(6).toList();
+    final targetCategoryType = _flowDirection == 'INFLOW' ? 'INCOME' : 'EXPENSE';
+    final filteredCategories = categories.where((c) => c.categoryType == targetCategoryType).toList();
+    final sortedCategories = List<AppCategory>.from(filteredCategories)
+      ..sort((a, b) => (b.isDefault ? 1 : 0).compareTo(a.isDefault ? 1 : 0));
 
-    // Default category fallback if none selected
-    if (_selectedCategoryId == null && topCategories.isNotEmpty) {
-      _selectedCategoryId = topCategories.first.id;
+    if (_selectedCategoryId == null || !sortedCategories.any((c) => c.id == _selectedCategoryId)) {
+      if (sortedCategories.isNotEmpty) {
+        final defaultCat = sortedCategories.firstWhere((c) => c.isDefault, orElse: () => sortedCategories.first);
+        _selectedCategoryId = defaultCat.id;
+      }
     }
 
-    // Default account fallback
-    if (_selectedAccountId == null && accounts.isNotEmpty) {
-      _selectedAccountId = accounts.first.id;
+    if (_selectedAccountId == null || !accounts.any((a) => a.id == _selectedAccountId)) {
+      if (accounts.isNotEmpty) {
+        final defaultAcc = accounts.firstWhere((a) => a.isDefault, orElse: () => accounts.first);
+        _selectedAccountId = defaultAcc.id;
+      }
     }
 
     final activeAccount = accounts.firstWhere(
@@ -158,18 +163,18 @@ class _FastLogModalState extends ConsumerState<FastLogModal> {
           : Account(id: '', name: 'Default Wallet', balance: 0.0, type: 'cash', color: Colors.grey),
     );
 
-    final activeCategory = topCategories.firstWhere(
+    final activeCategory = sortedCategories.firstWhere(
       (c) => c.id == _selectedCategoryId,
-      orElse: () => topCategories.isNotEmpty
-          ? topCategories.first
+      orElse: () => sortedCategories.isNotEmpty
+          ? sortedCategories.first
           : AppCategory(
               id: '',
-              name: _flowDirection == 'INFLOW' ? 'Salary' : 'General',
+              name: _flowDirection == 'INFLOW' ? 'Salary / Wage' : 'Food & Dining',
               icon: Icons.payments_rounded,
               spent: 0,
               budget: 0,
               color: AppTheme.emeraldGreen,
-              categoryType: _flowDirection,
+              categoryType: targetCategoryType,
             ),
     );
 
@@ -189,7 +194,7 @@ class _FastLogModalState extends ConsumerState<FastLogModal> {
         top: 16,
         left: 20,
         right: 20,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+        bottom: MediaQuery.of(context).viewInsets.bottom + MediaQuery.of(context).padding.bottom + 20,
       ),
       child: SingleChildScrollView(
         child: Column(
@@ -318,108 +323,158 @@ class _FastLogModalState extends ConsumerState<FastLogModal> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  'SELECT CATEGORY',
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1.2,
-                    color: Colors.grey.shade500,
-                  ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'CATEGORY',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1.2,
+                        color: Colors.grey.shade500,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    if (isExpense)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                        decoration: BoxDecoration(
+                          color: activeCategory.isEssential
+                              ? AppTheme.emeraldGreen.withValues(alpha: 0.12)
+                              : AppTheme.purpleAccent.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          activeCategory.isEssential ? 'MANDATORY (NEED)' : 'OPTIONAL (WANT)',
+                          style: TextStyle(
+                            fontSize: 8,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.3,
+                            color: activeCategory.isEssential ? AppTheme.emeraldGreen : AppTheme.purpleAccent,
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
-                Text(
-                  'Selected: ${activeCategory.name}',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    color: activeCategory.color,
+                InkWell(
+                  onTap: () => _showCategorySelectMenu(context, sortedCategories),
+                  borderRadius: BorderRadius.circular(8),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'View All (${sortedCategories.length})',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            color: isDark ? AppTheme.neonBlue : const Color(0xFF0284C7),
+                          ),
+                        ),
+                        const SizedBox(width: 2),
+                        Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          size: 14,
+                          color: isDark ? AppTheme.neonBlue : const Color(0xFF0284C7),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 8),
 
-            // Fast Category Grid (Top 6)
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 3,
-                childAspectRatio: 2.3,
-                crossAxisSpacing: 8,
-                mainAxisSpacing: 8,
-              ),
-              itemCount: topCategories.length,
-              itemBuilder: (context, idx) {
-                final cat = topCategories[idx];
-                final isSelected = _selectedCategoryId == cat.id;
+            // Sleek Horizontal Category Carousel
+            SizedBox(
+              height: 44,
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                physics: const BouncingScrollPhysics(),
+                itemCount: sortedCategories.length,
+                itemBuilder: (context, idx) {
+                  final cat = sortedCategories[idx];
+                  final isSelected = _selectedCategoryId == cat.id;
 
-                return InkWell(
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    setState(() {
-                      _selectedCategoryId = cat.id;
-                    });
-                  },
-                  onDoubleTap: () {
-                    setState(() {
-                      _selectedCategoryId = cat.id;
-                    });
-                    _submitTransaction(cat, activeAccount);
-                  },
-                  borderRadius: BorderRadius.circular(14),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 150),
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: isSelected
-                          ? cat.color.withValues(alpha: 0.18)
-                          : (isDark ? const Color(0xFF161C2A) : const Color(0xFFF8FAFC)),
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 8.0),
+                    child: InkWell(
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        setState(() {
+                          _selectedCategoryId = cat.id;
+                        });
+                      },
+                      onDoubleTap: () {
+                        setState(() {
+                          _selectedCategoryId = cat.id;
+                        });
+                        _submitTransaction(cat, activeAccount);
+                      },
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: isSelected
-                            ? cat.color
-                            : (isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
-                        width: isSelected ? 2.0 : 1.0,
-                      ),
-                      boxShadow: isSelected
-                          ? [
-                              BoxShadow(
-                                color: cat.color.withValues(alpha: 0.25),
-                                blurRadius: 8,
-                                offset: const Offset(0, 2),
-                              )
-                            ]
-                          : null,
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(5),
-                          decoration: BoxDecoration(
-                            color: cat.color.withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(8),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 150),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: isSelected
+                              ? cat.color.withValues(alpha: 0.2)
+                              : (isDark ? const Color(0xFF161C2A) : const Color(0xFFF1F5F9)),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: isSelected
+                                ? cat.color
+                                : (isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+                            width: isSelected ? 2.0 : 1.0,
                           ),
-                          child: Icon(cat.icon, color: cat.color, size: 15),
+                          boxShadow: isSelected
+                              ? [
+                                  BoxShadow(
+                                    color: cat.color.withValues(alpha: 0.3),
+                                    blurRadius: 8,
+                                    offset: const Offset(0, 2),
+                                  )
+                                ]
+                              : null,
                         ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            cat.name,
-                            style: TextStyle(
-                              fontWeight: isSelected ? FontWeight.w900 : FontWeight.w700,
-                              fontSize: 11,
-                              color: isSelected ? (isDark ? Colors.white : Colors.black87) : null,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(4),
+                              decoration: BoxDecoration(
+                                color: cat.color.withValues(alpha: 0.15),
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(cat.icon, color: cat.color, size: 14),
                             ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                            const SizedBox(width: 8),
+                            Text(
+                              cat.name,
+                              style: TextStyle(
+                                fontWeight: isSelected ? FontWeight.w900 : FontWeight.w700,
+                                fontSize: 11.5,
+                                color: isSelected
+                                    ? (isDark ? Colors.white : Colors.black87)
+                                    : (isDark ? Colors.grey[300] : Colors.grey[700]),
+                              ),
+                            ),
+                            if (cat.isDefault) ...[
+                              const SizedBox(width: 5),
+                              const Icon(Icons.star_rounded, size: 12, color: AppTheme.goldAccent),
+                            ],
+                            if (cat.isSystem) ...[
+                              const SizedBox(width: 5),
+                              const Icon(Icons.lock_outline_rounded, size: 11, color: Colors.blueGrey),
+                            ],
+                          ],
                         ),
-                      ],
+                      ),
                     ),
-                  ),
-                );
-              },
+                  );
+                },
+              ),
             ),
             const SizedBox(height: 12),
 
@@ -622,47 +677,292 @@ class _FastLogModalState extends ConsumerState<FastLogModal> {
   }
 
   void _showAccountSelectMenu(BuildContext context, List<Account> accounts) {
+    final sortedAccounts = List<Account>.from(accounts)
+      ..sort((a, b) => (b.isDefault ? 1 : 0).compareTo(a.isDefault ? 1 : 0));
+
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      enableDrag: true,
+      isDismissible: true,
       builder: (ctx) {
-        final isDark = Theme.of(context).brightness == Brightness.dark;
-        return Material(
-          color: isDark ? const Color(0xFF101726) : Colors.white,
-          shape: RoundedRectangleBorder(
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-            side: BorderSide(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+        return Container(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.65,
           ),
-          clipBehavior: Clip.antiAlias,
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Select Source Account', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
-                const SizedBox(height: 12),
-                ...accounts.map((acc) {
-                  return ListTile(
-                    leading: Container(
-                      width: 12,
-                      height: 12,
-                      decoration: BoxDecoration(color: acc.color, shape: BoxShape.circle),
-                    ),
-                    title: Text(acc.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-                    subtitle: Text(acc.type.toUpperCase(), style: const TextStyle(fontSize: 10, color: Colors.grey)),
-                    trailing: Text(
-                      acc.balance.toStringAsFixed(2),
-                      style: const TextStyle(fontWeight: FontWeight.w800),
-                    ),
-                    onTap: () {
-                      setState(() => _selectedAccountId = acc.id);
-                      Navigator.pop(ctx);
-                    },
-                  );
-                }),
-              ],
+          padding: EdgeInsets.only(bottom: MediaQuery.viewPaddingOf(ctx).bottom),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF101726) : Colors.white,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            border: Border.all(
+              color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
             ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 10),
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.withValues(alpha: 0.3),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 10, 12, 10),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Select Source Account',
+                      style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close_rounded, size: 20),
+                      onPressed: () => Navigator.pop(ctx),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(height: 1),
+              Flexible(
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: ListView.separated(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    shrinkWrap: true,
+                    physics: const BouncingScrollPhysics(),
+                    itemCount: sortedAccounts.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 4),
+                    itemBuilder: (context, index) {
+                      final acc = sortedAccounts[index];
+                      final isSelected = acc.id == _selectedAccountId;
+                      return ListTile(
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      tileColor: isSelected ? (isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)) : null,
+                      leading: Container(
+                        width: 14,
+                        height: 14,
+                        decoration: BoxDecoration(color: acc.color, shape: BoxShape.circle),
+                      ),
+                      title: Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              acc.name,
+                              style: TextStyle(
+                                fontWeight: isSelected ? FontWeight.w900 : FontWeight.w700,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          if (acc.isDefault) ...[
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: AppTheme.goldAccent.withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.star_rounded, size: 11, color: AppTheme.goldAccent),
+                                  SizedBox(width: 2),
+                                  Text(
+                                    'DEFAULT',
+                                    style: TextStyle(fontSize: 8, fontWeight: FontWeight.w800, color: AppTheme.goldAccent),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      subtitle: Text(acc.type.toUpperCase(), style: const TextStyle(fontSize: 10, color: Colors.grey)),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            acc.balance.toStringAsFixed(2),
+                            style: const TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                          if (isSelected) ...[
+                            const SizedBox(width: 8),
+                            const Icon(Icons.check_rounded, size: 18, color: AppTheme.emeraldGreen),
+                          ],
+                        ],
+                      ),
+                      onTap: () {
+                        setState(() => _selectedAccountId = acc.id);
+                        Navigator.pop(ctx);
+                      },
+                    );
+                  },
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  void _showCategorySelectMenu(BuildContext context, List<AppCategory> categories) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      enableDrag: true,
+      isDismissible: true,
+      builder: (ctx) {
+        return Container(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.65,
+          ),
+          padding: EdgeInsets.only(bottom: MediaQuery.viewPaddingOf(ctx).bottom),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF101726) : Colors.white,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            border: Border.all(
+              color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 10),
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.withValues(alpha: 0.3),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 10, 12, 10),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Select ${_flowDirection == 'INFLOW' ? 'Income' : 'Expense'} Category',
+                      style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close_rounded, size: 20),
+                      onPressed: () => Navigator.pop(ctx),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(height: 1),
+              Flexible(
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: ListView.separated(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    shrinkWrap: true,
+                    physics: const BouncingScrollPhysics(),
+                    itemCount: categories.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 4),
+                    itemBuilder: (context, index) {
+                      final cat = categories[index];
+                      final isSelected = cat.id == _selectedCategoryId;
+                      return ListTile(
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      tileColor: isSelected ? (isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)) : null,
+                      leading: Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: cat.color.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Icon(cat.icon, color: cat.color, size: 20),
+                      ),
+                      title: Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              cat.name,
+                              style: TextStyle(
+                                fontWeight: isSelected ? FontWeight.w900 : FontWeight.w700,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          if (cat.isDefault) ...[
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: AppTheme.goldAccent.withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.star_rounded, size: 11, color: AppTheme.goldAccent),
+                                  SizedBox(width: 2),
+                                  Text(
+                                    'DEFAULT',
+                                    style: TextStyle(fontSize: 8, fontWeight: FontWeight.w800, color: AppTheme.goldAccent),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                          if (cat.isSystem) ...[
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: Colors.blueGrey.withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: const Text(
+                                'SYSTEM',
+                                style: TextStyle(fontSize: 8, fontWeight: FontWeight.w800, color: Colors.blueGrey),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      subtitle: Text(
+                        cat.categoryType == 'EXPENSE'
+                            ? (cat.isEssential ? 'Mandatory Need' : 'Discretionary Want')
+                            : 'Income Stream',
+                        style: const TextStyle(fontSize: 10, color: Colors.grey),
+                      ),
+                      trailing: isSelected
+                          ? const Icon(Icons.check_circle_rounded, size: 20, color: AppTheme.emeraldGreen)
+                          : null,
+                      onTap: () {
+                        setState(() => _selectedCategoryId = cat.id);
+                        Navigator.pop(ctx);
+                      },
+                    );
+                  },
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
           ),
         );
       },

@@ -36,6 +36,21 @@ class AppTheme {
   static const Color darkBorder = Color(0xFF1E293B);
   static const Color darkBorderHighlight = Color(0xFF334155);
 
+  // --- Semantic Theme Helpers (Single Source of Truth) ---
+  static Color bg(bool isDark) => isDark ? darkBg : lightBg;
+  static Color surface(bool isDark) => isDark ? darkSurface : lightSurface;
+  static Color surfaceSecondary(bool isDark) =>
+      isDark ? darkSurfaceSecondary : lightSurfaceSecondary;
+  static Color border(bool isDark) => isDark ? darkBorder : lightBorder;
+  static Color textPrimary(bool isDark) =>
+      isDark ? darkTextPrimary : lightTextPrimary;
+  static Color textSecondary(bool isDark) =>
+      isDark ? darkTextSecondary : lightTextSecondary;
+  static Color accentPrimary(bool isDark) =>
+      isDark ? emeraldGreen : wealthGreen;
+  static Color drawerScrim(bool isDark) =>
+      (isDark ? Colors.black : lightPrimary).withValues(alpha: 0.45);
+
   // --- Executive Gradients ---
   static const LinearGradient wealthEmeraldGradient = LinearGradient(
     colors: [Color(0xFF059669), Color(0xFF047857), Color(0xFF064E3B)],
@@ -118,6 +133,8 @@ class AppTheme {
       ),
       appBarTheme: const AppBarTheme(
         backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
         elevation: 0,
         centerTitle: false,
         iconTheme: IconThemeData(color: lightTextPrimary),
@@ -142,6 +159,9 @@ class AppTheme {
         style: TextButton.styleFrom(
           foregroundColor: wealthGreen,
         ),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        constraints: BoxConstraints(maxWidth: 560),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
@@ -188,6 +208,8 @@ class AppTheme {
       ),
       appBarTheme: const AppBarTheme(
         backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
         elevation: 0,
         centerTitle: false,
         iconTheme: IconThemeData(color: darkTextPrimary),
@@ -212,6 +234,9 @@ class AppTheme {
         style: TextButton.styleFrom(
           foregroundColor: darkPrimary,
         ),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        constraints: BoxConstraints(maxWidth: 560),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,

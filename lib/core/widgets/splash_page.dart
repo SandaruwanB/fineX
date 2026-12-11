@@ -24,29 +24,26 @@ class SplashPage extends StatelessWidget {
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                             Container(
-                                width: 80,
-                                height: 80,
+                                width: 96,
+                                height: 96,
                                 decoration: BoxDecoration(
-                                    gradient: const LinearGradient(
-                                        colors: [AppTheme.emeraldGreen, AppTheme.neonBlue],
-                                        begin: Alignment.topLeft,
-                                        end: Alignment.bottomRight,
-                                    ),
+                                    color: isDark ? const Color(0xFF101726) : Colors.white,
                                     borderRadius: BorderRadius.circular(24),
+                                    border: Border.all(
+                                        color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+                                    ),
                                     boxShadow: [
                                         BoxShadow(
-                                            color: AppTheme.emeraldGreen.withValues(alpha: 0.3),
-                                            blurRadius: 20,
-                                            offset: const Offset(0, 8),
+                                            color: AppTheme.wealthGreen.withValues(alpha: isDark ? 0.25 : 0.15),
+                                            blurRadius: 28,
+                                            offset: const Offset(0, 10),
                                         )
                                     ],
                                 ),
-                                child: Padding(
-                                    padding: const EdgeInsets.all(12.0),
-                                    child: Image.asset(
-                                        'finex logo.png',
-                                        fit: BoxFit.contain,
-                                    ),
+                                padding: const EdgeInsets.all(14.0),
+                                child: Image.asset(
+                                    'finex logo.png',
+                                    fit: BoxFit.contain,
                                 ),
                             ),
                             const SizedBox(height: 24),
