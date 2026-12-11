@@ -224,11 +224,12 @@ class _FloatingLauncherDockState extends ConsumerState<_FloatingLauncherDock> {
     return Material(
       color: Colors.transparent,
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        mainAxisAlignment:
+            isLeftHanded ? MainAxisAlignment.start : MainAxisAlignment.end,
         crossAxisAlignment: CrossAxisAlignment.center,
         children: isLeftHanded
-            ? [quickAddButton, modulesPill]
-            : [modulesPill, quickAddButton],
+            ? [quickAddButton, const SizedBox(width: 10), modulesPill]
+            : [modulesPill, const SizedBox(width: 10), quickAddButton],
       ),
     );
   }
