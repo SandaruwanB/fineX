@@ -1134,44 +1134,40 @@ class _FeatureBentoGrid extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          width: 34,
+                          height: 34,
                           decoration: BoxDecoration(
-                            color: _kEmerald.withValues(alpha: 0.14),
-                            borderRadius: BorderRadius.circular(6),
+                            color: isDark
+                                ? Colors.white.withValues(alpha: 0.06)
+                                : Colors.black.withValues(alpha: 0.04),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: borderColor, width: 1),
                           ),
-                          child: const Text(
-                            '100% FREE',
-                            style: TextStyle(
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 0.6,
-                              color: _kEmerald,
-                            ),
+                          child: const Icon(
+                            Icons.do_not_disturb_alt_rounded,
+                            size: 17,
+                            color: _kEmerald,
                           ),
                         ),
                         const SizedBox(height: 14),
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: Alignment.centerLeft,
-                              child: Text(
-                                '\$0 / Forever',
-                                style: TextStyle(
-                                  fontSize: 21,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: -0.6,
-                                  color: textPrimary,
-                                  fontFeatures: const [FontFeature.tabularFigures()],
-                                ),
+                            Text(
+                              'No Ads',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -0.4,
+                                color: textPrimary,
                               ),
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              'No Ads. No Subscriptions.',
+                              'No popups, no tracking, no clutter.',
                               style: TextStyle(
                                 fontSize: 11,
+                                height: 1.35,
                                 fontWeight: FontWeight.w500,
                                 color: textMuted,
                               ),
