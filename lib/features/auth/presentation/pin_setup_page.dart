@@ -108,12 +108,10 @@ class _PinSetupPageState extends ConsumerState<PinSetupPage>
 
   Future<void> _onSkip() async {
     HapticFeedback.lightImpact();
-    final authState = ref.read(authProvider);
-    if (authState.isPinSkipped && context.canPop()) {
-      context.pop();
-      return;
-    }
     await ref.read(authProvider.notifier).skipPinSetup();
+    if (mounted) {
+      context.go('/dashboard');
+    }
   }
 
   Future<void> _verifyAndSave() async {
@@ -161,7 +159,8 @@ class _PinSetupPageState extends ConsumerState<PinSetupPage>
         ? 'Enter your 4 digit passcode one more time.'
         : 'Lock your vault with a 4 digit code, or skip to use without a lock.';
     final currentInput = _isConfirming ? _confirmPin : _pin;
-    final fromSettings = ref.watch(authProvider).isPinSkipped;
+    final fromSettings =
+        GoRouterState.of(context).uri.queryParameters['from'] == 'settings';
 
     return Scaffold(
       backgroundColor: bgColor,

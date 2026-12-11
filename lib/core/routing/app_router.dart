@@ -52,8 +52,10 @@ class RouterNotifier extends ChangeNotifier {
       return isLock ? null : '/lock';
     }
 
-    // Allow explicitly visiting /pin-setup from Settings when user previously skipped PIN
-    if (isPinSetup && !authState.isPinSetup) {
+    // Allow explicitly visiting /pin-setup?from=settings when user previously skipped PIN
+    if (isPinSetup &&
+        !authState.isPinSetup &&
+        state.uri.queryParameters['from'] == 'settings') {
       return null;
     }
 

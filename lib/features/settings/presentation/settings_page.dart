@@ -649,7 +649,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   if (authState.isPinSetup) {
                     _showChangePinDialog(context);
                   } else {
-                    context.go('/pin-setup');
+                    context.go('/pin-setup?from=settings');
                   }
                 },
               ),
