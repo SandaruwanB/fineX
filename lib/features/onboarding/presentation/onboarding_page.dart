@@ -281,7 +281,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                   ),
                                 ),
                                 child: Text(
-                                  isLastSlide ? 'Initialize My Vault →' : 'Continue',
+                                  isLastSlide ? 'Set Up My Vault' : 'Continue',
                                   key: ValueKey(isLastSlide),
                                   style: const TextStyle(
                                     fontSize: 15.5,
@@ -646,45 +646,15 @@ class _VaultPreviewCardState extends State<_VaultPreviewCard>
 
               const SizedBox(height: 14),
 
-              // Status Badge Row
-              AnimatedSwitcher(
-                duration: const Duration(milliseconds: 260),
-                child: Row(
-                  key: ValueKey(_isDecrypted),
-                  children: [
-                    Container(
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: _isDecrypted ? _kEmerald : textMuted.withValues(alpha: 0.6),
-                        boxShadow: _isDecrypted
-                            ? [
-                                BoxShadow(
-                                  color: _kEmerald.withValues(alpha: 0.65),
-                                  blurRadius: 8,
-                                  spreadRadius: 1,
-                                ),
-                              ]
-                            : null,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        _isDecrypted
-                            ? 'AES-256 Local Vault • Zero Cloud'
-                            : 'Encrypted at Rest • Hardware Key',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          color: _isDecrypted ? _kEmerald : textMuted,
-                        ),
-                      ),
-                    ),
-                  ],
+              // Status Footer Row (No status dot)
+              Text(
+                'Encrypted at Rest • Hardware Key',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: _isDecrypted ? _kEmerald : textMuted,
                 ),
               ),
             ],
@@ -715,9 +685,9 @@ class _InteractiveBudgetRing extends StatefulWidget {
 class _InteractiveBudgetRingState extends State<_InteractiveBudgetRing> {
   static const double _initialBudget = 85000;
   static const _expenses = <_DemoExpense>[
-    _DemoExpense(id: 'coffee', emoji: '☕', label: 'Coffee', amount: 450),
-    _DemoExpense(id: 'fuel', emoji: '⛽', label: 'Fuel', amount: 3500),
-    _DemoExpense(id: 'groceries', emoji: '🛒', label: 'Groceries', amount: 2200),
+    _DemoExpense(id: 'coffee', icon: Icons.local_cafe_rounded, label: 'Coffee', amount: 450),
+    _DemoExpense(id: 'fuel', icon: Icons.local_gas_station_rounded, label: 'Fuel', amount: 3500),
+    _DemoExpense(id: 'groceries', icon: Icons.shopping_cart_outlined, label: 'Groceries', amount: 2200),
   ];
 
   final Set<String> _loggedIds = <String>{};
@@ -899,7 +869,11 @@ class _InteractiveBudgetRingState extends State<_InteractiveBudgetRing> {
                         ),
                         const SizedBox(width: 5),
                       ] else ...[
-                        Text(expense.emoji, style: const TextStyle(fontSize: 13)),
+                        Icon(
+                          expense.icon,
+                          size: 14,
+                          color: textMuted,
+                        ),
                         const SizedBox(width: 5),
                       ],
                       Text(
@@ -925,13 +899,13 @@ class _InteractiveBudgetRingState extends State<_InteractiveBudgetRing> {
 
 class _DemoExpense {
   final String id;
-  final String emoji;
+  final IconData icon;
   final String label;
   final double amount;
 
   const _DemoExpense({
     required this.id,
-    required this.emoji,
+    required this.icon,
     required this.label,
     required this.amount,
   });
@@ -1033,7 +1007,7 @@ class _FeatureBentoGrid extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      'Smart Loan & Interest Engine',
+                      'Loan & Interest Tracking',
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w800,
