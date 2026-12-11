@@ -6,11 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../constants/app_icons.dart';
-import '../services/backup_service.dart';
 import '../services/preference_service.dart';
 import '../theme/theme_provider.dart';
 import 'responsive_layout.dart';
-import '../../features/auth/auth_provider.dart';
 import '../../features/transactions/presentation/add_transaction_modal.dart';
 import '../../features/transactions/presentation/fast_log_modal.dart';
 
@@ -284,27 +282,9 @@ class _AppLauncherSheetState extends ConsumerState<_AppLauncherSheet>
     }
   }
 
-  Future<void> _handleBackupTap() async {
-    HapticFeedback.selectionClick();
-    Navigator.pop(context);
-    await BackupService.exportBackup(context);
-  }
-
-  void _handleSecurityTap() {
-    HapticFeedback.selectionClick();
-    final authState = ref.read(authProvider);
-    Navigator.pop(context);
-    if (authState.isPinSetup) {
-      ref.read(authProvider.notifier).logout();
-    } else {
-      context.go('/pin-setup?from=settings');
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final authState = ref.watch(authProvider);
     final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
     final textPrimary = isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
     final textMuted = isDark ? const Color(0xFF8B949E) : const Color(0xFF64748B);
@@ -348,18 +328,6 @@ class _AppLauncherSheetState extends ConsumerState<_AppLauncherSheet>
         icon: AppIcons.categories,
         isActive: widget.activeRoute == '/categories',
         onTap: () => _navigateTo('/categories'),
-      ),
-      _LauncherModule(
-        label: 'Backup',
-        icon: Icons.folder_zip_outlined,
-        isActive: false,
-        onTap: _handleBackupTap,
-      ),
-      _LauncherModule(
-        label: authState.isPinSetup ? 'Lock Vault' : 'Security',
-        icon: authState.isPinSetup ? Icons.lock_outline_rounded : Icons.shield_outlined,
-        isActive: false,
-        onTap: _handleSecurityTap,
       ),
       _LauncherModule(
         label: 'Settings',
@@ -432,52 +400,28 @@ class _AppLauncherSheetState extends ConsumerState<_AppLauncherSheet>
                       ),
                     ],
                   ),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                        decoration: BoxDecoration(
-                          color: isDark
-                              ? Colors.white.withValues(alpha: 0.05)
-                              : Colors.black.withValues(alpha: 0.04),
-                          borderRadius: BorderRadius.circular(99),
-                          border: Border.all(color: dividerColor, width: 1),
-                        ),
-                        child: Text(
-                          'Local Vault',
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w600,
-                            color: textMuted,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      InkWell(
-                        onTap: () {
-                          HapticFeedback.selectionClick();
-                          ref.read(themeProvider.notifier).toggleTheme();
-                        },
+                  InkWell(
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      ref.read(themeProvider.notifier).toggleTheme();
+                    },
+                    borderRadius: BorderRadius.circular(10),
+                    child: Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? Colors.white.withValues(alpha: 0.06)
+                            : Colors.black.withValues(alpha: 0.04),
                         borderRadius: BorderRadius.circular(10),
-                        child: Container(
-                          width: 34,
-                          height: 34,
-                          decoration: BoxDecoration(
-                            color: isDark
-                                ? Colors.white.withValues(alpha: 0.06)
-                                : Colors.black.withValues(alpha: 0.04),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: dividerColor, width: 1),
-                          ),
-                          child: Icon(
-                            isDark ? AppIcons.lightMode : AppIcons.darkMode,
-                            size: 16,
-                            color: textPrimary,
-                          ),
-                        ),
+                        border: Border.all(color: dividerColor, width: 1),
                       ),
-                    ],
+                      child: Icon(
+                        isDark ? AppIcons.lightMode : AppIcons.darkMode,
+                        size: 17,
+                        color: textPrimary,
+                      ),
+                    ),
                   ),
                 ],
               ),
