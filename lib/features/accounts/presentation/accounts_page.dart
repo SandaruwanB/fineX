@@ -2,13 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_components.dart';
 import '../../../core/widgets/currency_display.dart';
-import '../../../core/widgets/fade_slide_transition.dart';
 import '../../../core/widgets/responsive_layout.dart';
 import '../accounts_provider.dart';
 import '../../transactions/presentation/fast_log_modal.dart';
+
+const _kDarkBg = Color(0xFF0B0D10);
+const _kDarkCard = Color(0xFF14171D);
+const _kLightBg = Color(0xFFF4F6F9);
+const _kLightCard = Color(0xFFFFFFFF);
+const _kEmeraldDark = Color(0xFF10B981);
+const _kEmeraldLight = Color(0xFF059669);
 
 class AccountsPage extends ConsumerStatefulWidget {
   const AccountsPage({super.key});
@@ -18,170 +25,528 @@ class AccountsPage extends ConsumerStatefulWidget {
 }
 
 class _AccountsPageState extends ConsumerState<AccountsPage> {
+  static const _accountTypes = <(String, String, IconData)>[
+    ('checking', 'Checking', Icons.account_balance_rounded),
+    ('savings', 'Savings', Icons.savings_rounded),
+    ('cash', 'Cash', Icons.payments_rounded),
+    ('credit', 'Credit Card', Icons.credit_card_rounded),
+    ('loan', 'Loan', Icons.receipt_long_rounded),
+  ];
 
-  void _showAddAccountBottomSheet() {
-    final nameController = TextEditingController();
-    final balanceController = TextEditingController();
-    String selectedType = 'checking';
-    Color selectedColor = AppTheme.wealthGreen;
-    bool isDefault = ref.read(accountsProvider).isEmpty;
+  static const _swatchColors = <Color>[
+    Color(0xFF10B981), // Emerald
+    Color(0xFF38BDF8), // Sky
+    Color(0xFFF59E0B), // Amber
+    Color(0xFF8B5CF6), // Violet
+    Color(0xFFEF4444), // Crimson
+    Color(0xFF64748B), // Slate
+  ];
 
-    final colors = [
-      AppTheme.wealthGreen,
-      AppTheme.neonBlue,
-      AppTheme.goldAccent,
-      const Color(0xFF8B5CF6), // Royal Purple
-      const Color(0xFFF43F5E), // Crimson
-      const Color(0xFF0EA5E9), // Sky Blue
-    ];
+  Future<void> _onRefresh() async {
+    await ref.read(accountsProvider.notifier).loadAccounts();
+  }
+
+  void _showTransferModal() {
+    HapticFeedback.lightImpact();
+    showAppModalSheet<void>(
+      context: context,
+      builder: (_) => const FastLogModal(initialFlow: 'TRANSFER'),
+    );
+  }
+
+  IconData _iconForType(String type) {
+    switch (type) {
+      case 'savings':
+        return Icons.savings_rounded;
+      case 'credit':
+        return Icons.credit_card_rounded;
+      case 'cash':
+        return Icons.payments_rounded;
+      case 'loan':
+        return Icons.receipt_long_rounded;
+      case 'checking':
+      default:
+        return Icons.account_balance_rounded;
+    }
+  }
+
+  String _labelForType(String type) {
+    switch (type) {
+      case 'savings':
+        return 'Savings';
+      case 'credit':
+        return 'Credit Card';
+      case 'cash':
+        return 'Cash Wallet';
+      case 'loan':
+        return 'Loan';
+      case 'checking':
+      default:
+        return 'Checking';
+    }
+  }
+
+  void _showAccountFormSheet({Account? existing}) {
+    HapticFeedback.lightImpact();
+    final isEditing = existing != null;
+    final nameController = TextEditingController(text: existing?.name ?? '');
+    final balanceController = TextEditingController(
+      text: existing == null
+          ? ''
+          : (existing.balance == 0.0
+              ? '0'
+              : (existing.balance == existing.balance.roundToDouble()
+                  ? existing.balance.toInt().toString()
+                  : existing.balance.toString())),
+    );
+
+    String selectedType = existing?.type ?? 'checking';
+    Color selectedColor = existing?.color ?? _swatchColors.first;
+    bool isDefault = existing?.isDefault ?? ref.read(accountsProvider).isEmpty;
 
     showAppModalSheet<void>(
       context: context,
       builder: (ctx) {
         return StatefulBuilder(
-          builder: (context, setState) {
+          builder: (context, setModalState) {
             final isDark = Theme.of(context).brightness == Brightness.dark;
+            final emerald = isDark ? _kEmeraldDark : _kEmeraldLight;
+            final textPrimary =
+                isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
+            final textMuted =
+                isDark ? const Color(0xFF8B949E) : const Color(0xFF64748B);
+            final secondarySurface = AppModalSheet.secondarySurfaceColor(isDark);
+            final borderColor = AppModalSheet.borderColor(isDark);
+            final isLiability =
+                selectedType == 'credit' || selectedType == 'loan';
+
             return AppModalSheet(
               child: SingleChildScrollView(
+                physics: const BouncingScrollPhysics(),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Text(
-                      'Add Account',
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
-                    ),
-                    const SizedBox(height: 20),
-                    TextField(
-                      controller: nameController,
-                      decoration: const InputDecoration(
-                        labelText: 'Account / Bank Name',
-                        hintText: 'e.g. Commercial Bank, Cash Wallet',
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    TextField(
-                      controller: balanceController,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      decoration: const InputDecoration(
-                        labelText: 'Initial Balance',
-                        hintText: 'e.g. 5000.00',
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    const Text(
-                      'Account Type',
-                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: Colors.grey),
-                    ),
-                    const SizedBox(height: 8),
-                    DropdownButtonFormField<String>(
-                      initialValue: selectedType,
-                      decoration: const InputDecoration(
-                        contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                      ),
-                      items: const [
-                        DropdownMenuItem(value: 'checking', child: Text('Checking / Current Account')),
-                        DropdownMenuItem(value: 'savings', child: Text('Savings Account / Vault')),
-                        DropdownMenuItem(value: 'credit', child: Text('Credit Card (Liability)')),
-                        DropdownMenuItem(value: 'cash', child: Text('Physical Cash Wallet')),
-                        DropdownMenuItem(value: 'loan', child: Text('Personal / Term Loan')),
-                      ],
-                      onChanged: (val) {
-                        if (val != null) {
-                          setState(() {
-                            selectedType = val;
-                          });
-                        }
-                      },
-                    ),
-                    const SizedBox(height: 20),
-                    const Text(
-                      'Accent Hue',
-                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: Colors.grey),
-                    ),
-                    const SizedBox(height: 12),
+                    // Header Row
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: colors.map((color) {
-                        final isSelected = selectedColor == color;
-                        return GestureDetector(
-                          onTap: () {
-                            setState(() {
-                              selectedColor = color;
-                            });
-                          },
-                          child: Container(
-                            width: 36,
-                            height: 36,
-                            decoration: BoxDecoration(
-                              color: color,
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: isSelected ? (isDark ? Colors.white : Colors.black) : Colors.transparent,
-                                width: 2.5,
+                      children: [
+                        Text(
+                          isEditing ? 'Edit Account' : 'Add Account',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.3,
+                            color: textPrimary,
+                          ),
+                        ),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (isEditing && !existing.isSystem) ...[
+                              InkWell(
+                                onTap: () {
+                                  Navigator.pop(ctx);
+                                  _confirmDeleteAccount(this.context, existing);
+                                },
+                                borderRadius: BorderRadius.circular(10),
+                                child: Container(
+                                  width: 32,
+                                  height: 32,
+                                  decoration: BoxDecoration(
+                                    color: AppTheme.dangerRed
+                                        .withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: const Icon(
+                                    Icons.delete_outline_rounded,
+                                    size: 17,
+                                    color: AppTheme.dangerRed,
+                                  ),
+                                ),
                               ),
+                              const SizedBox(width: 8),
+                            ],
+                            InkWell(
+                              onTap: () => Navigator.pop(ctx),
+                              borderRadius: BorderRadius.circular(10),
+                              child: Container(
+                                width: 32,
+                                height: 32,
+                                decoration: BoxDecoration(
+                                  color: secondarySurface,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: borderColor),
+                                ),
+                                child: Icon(
+                                  Icons.close_rounded,
+                                  size: 17,
+                                  color: textMuted,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 18),
+
+                    // Account Name
+                    TextField(
+                      controller: nameController,
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w600,
+                        color: textPrimary,
+                      ),
+                      decoration: InputDecoration(
+                        labelText: 'Account or Card Name',
+                        hintText: 'e.g. Main Bank, Cash Wallet',
+                        filled: true,
+                        fillColor: secondarySurface,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 14,
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: BorderSide(color: borderColor),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: BorderSide(color: borderColor),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: BorderSide(color: emerald, width: 1.4),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+
+                    // Balance Field (Editable on Create or System Account; Locked on User Edit)
+                    if (!isEditing || existing.isSystem) ...[
+                      TextField(
+                        controller: balanceController,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                          color: textPrimary,
+                        ),
+                        decoration: InputDecoration(
+                          labelText: isLiability
+                              ? 'Current Balance / Owed'
+                              : 'Starting Balance',
+                          hintText: '0.00',
+                          filled: true,
+                          fillColor: secondarySurface,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 14,
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: BorderSide(color: borderColor),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: BorderSide(color: borderColor),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: BorderSide(color: emerald, width: 1.4),
+                          ),
+                        ),
+                      ),
+                    ] else ...[
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
+                        ),
+                        decoration: BoxDecoration(
+                          color: secondarySurface,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: borderColor),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.lock_outline_rounded,
+                              size: 17,
+                              color: textMuted,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Current Balance',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: textMuted,
+                                    ),
+                                  ),
+                                  Text(
+                                    'Updated automatically from transactions',
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      color: textMuted.withValues(alpha: 0.8),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            CurrencyDisplay(
+                              amount: isLiability
+                                  ? -existing.balance.abs()
+                                  : existing.balance,
+                              style: TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w800,
+                                color: isLiability
+                                    ? AppTheme.dangerRed
+                                    : textPrimary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+
+                    // Account Type Tactile Pills
+                    Text(
+                      'ACCOUNT TYPE',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.8,
+                        color: textMuted,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: _accountTypes.map((t) {
+                        final isSelected = selectedType == t.$1;
+                        final activeBg = isDark
+                            ? const Color(0xFFF8FAFC)
+                            : const Color(0xFF0F172A);
+                        final activeFg =
+                            isDark ? const Color(0xFF0B0D10) : Colors.white;
+                        return InkWell(
+                          borderRadius: BorderRadius.circular(11),
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            setModalState(() => selectedType = t.$1);
+                          },
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 140),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 11,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isSelected ? activeBg : secondarySurface,
+                              borderRadius: BorderRadius.circular(11),
+                              border: Border.all(
+                                color: isSelected ? activeBg : borderColor,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  t.$3,
+                                  size: 14,
+                                  color: isSelected ? activeFg : textMuted,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  t.$2,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: isSelected
+                                        ? FontWeight.w700
+                                        : FontWeight.w600,
+                                    color: isSelected ? activeFg : textPrimary,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         );
                       }).toList(),
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 16),
+
+                    // Accent Dot Color Picker
+                    Text(
+                      'COLOR TAG',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.8,
+                        color: textMuted,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: _swatchColors.map((color) {
+                        final isSelected =
+                            selectedColor.toARGB32() == color.toARGB32();
+                        return GestureDetector(
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            setModalState(() => selectedColor = color);
+                          },
+                          child: Container(
+                            width: 34,
+                            height: 34,
+                            decoration: BoxDecoration(
+                              color: color,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: isSelected
+                                    ? (isDark ? Colors.white : const Color(0xFF0F172A))
+                                    : Colors.transparent,
+                                width: 2.5,
+                              ),
+                            ),
+                            child: isSelected
+                                ? const Icon(
+                                    Icons.check_rounded,
+                                    size: 16,
+                                    color: Colors.white,
+                                  )
+                                : null,
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Default Account Toggle
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 6,
+                      ),
                       decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF161F30) : const Color(0xFFF8FAFC),
+                        color: secondarySurface,
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: isDark ? const Color(0xFF2D3B52) : const Color(0xFFE2E8F0),
-                        ),
+                        border: Border.all(color: borderColor),
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.star_rounded, color: AppTheme.goldAccent, size: 22),
-                          const SizedBox(width: 12),
-                          const Expanded(
+                          Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Set as Default Account',
-                                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                                  'Default Account',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 13.5,
+                                    color: textPrimary,
+                                  ),
                                 ),
-                                SizedBox(height: 2),
                                 Text(
-                                  'Pre-selected for transactions & quick logging',
-                                  style: TextStyle(fontSize: 10.5, color: Colors.grey),
+                                  'Pre-selected for quick logging',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: textMuted,
+                                  ),
                                 ),
                               ],
                             ),
                           ),
                           Switch.adaptive(
                             value: isDefault,
-                            activeThumbColor: AppTheme.goldAccent,
-                            activeTrackColor: AppTheme.goldAccent.withValues(alpha: 0.4),
+                            activeTrackColor: emerald,
                             onChanged: (val) {
-                              setState(() => isDefault = val);
+                              HapticFeedback.selectionClick();
+                              setModalState(() => isDefault = val);
                             },
                           ),
                         ],
                       ),
                     ),
-                    const SizedBox(height: 28),
+                    const SizedBox(height: 22),
+
+                    // Bottom Action Buttons
                     Row(
                       children: [
                         Expanded(
-                          child: TextButton(
+                          child: OutlinedButton(
                             onPressed: () => Navigator.pop(ctx),
-                            child: const Text('Cancel'),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: textPrimary,
+                              side: BorderSide(color: borderColor),
+                              minimumSize: const Size(double.infinity, 50),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                            child: const Text(
+                              'Cancel',
+                              style: TextStyle(fontWeight: FontWeight.w700),
+                            ),
                           ),
                         ),
-                        const SizedBox(width: 16),
+                        const SizedBox(width: 12),
                         Expanded(
+                          flex: 2,
                           child: ElevatedButton(
                             onPressed: () {
                               final name = nameController.text.trim();
-                              final balance = double.tryParse(balanceController.text.trim()) ?? 0.0;
-                              if (name.isNotEmpty) {
+                              if (name.isEmpty) {
+                                ScaffoldMessenger.of(this.context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('Please enter an account name.'),
+                                  ),
+                                );
+                                return;
+                              }
+                              HapticFeedback.mediumImpact();
+                              if (isEditing) {
+                                final double? updatedBalance = existing.isSystem
+                                    ? double.tryParse(
+                                          balanceController.text.trim(),
+                                        ) ??
+                                        existing.balance
+                                    : null;
+                                ref
+                                    .read(accountsProvider.notifier)
+                                    .updateAccount(
+                                      id: existing.id,
+                                      name: name,
+                                      balance: updatedBalance,
+                                      type: selectedType,
+                                      color: selectedColor,
+                                      isDefault: isDefault,
+                                    );
+                                Navigator.pop(ctx);
+                                ScaffoldMessenger.of(this.context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('Account updated.'),
+                                  ),
+                                );
+                              } else {
+                                final balance = double.tryParse(
+                                      balanceController.text.trim(),
+                                    ) ??
+                                    0.0;
                                 ref.read(accountsProvider.notifier).addAccount(
                                       name,
                                       balance,
@@ -190,316 +555,29 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
                                       isDefault: isDefault,
                                     );
                                 Navigator.pop(ctx);
-                              }
-                            },
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppTheme.wealthGreen,
-                              foregroundColor: Colors.white,
-                              minimumSize: const Size(double.infinity, 50),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                            ),
-                            child: const Text('Save Account'),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
-
-  void _showEditAccountBottomSheet(Account account) {
-    final nameController = TextEditingController(text: account.name);
-    final balanceController = TextEditingController(
-      text: account.balance == 0.0
-          ? '0'
-          : (account.balance == account.balance.roundToDouble()
-              ? account.balance.toInt().toString()
-              : account.balance.toString()),
-    );
-    String selectedType = account.type;
-    Color selectedColor = account.color;
-    bool isDefault = account.isDefault;
-
-    final colors = [
-      AppTheme.wealthGreen,
-      AppTheme.neonBlue,
-      AppTheme.goldAccent,
-      const Color(0xFF8B5CF6), // Royal Purple
-      const Color(0xFFF43F5E), // Crimson
-      const Color(0xFF0EA5E9), // Sky Blue
-    ];
-
-    showAppModalSheet<void>(
-      context: context,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (context, setState) {
-            final isDark = Theme.of(context).brightness == Brightness.dark;
-            final isCredit = selectedType == 'credit';
-
-            return AppModalSheet(
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text(
-                          'Edit Account / Card',
-                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: account.color.withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            account.type.toUpperCase(),
-                            style: TextStyle(
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w800,
-                              color: account.color,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 20),
-
-                    // Account Name Field
-                    TextField(
-                      controller: nameController,
-                      decoration: const InputDecoration(
-                        labelText: 'Account / Bank Name',
-                        hintText: 'e.g. Commercial Bank, Cash Wallet',
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-
-                    if (account.isSystem) ...[
-                      // Editable Starting Balance for Default / Seeded System Accounts
-                      TextField(
-                        controller: balanceController,
-                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        decoration: InputDecoration(
-                          labelText: isCredit ? 'Initial Balance / Credit Limit' : 'Initial Starting Balance',
-                          hintText: '0.00',
-                          prefixIcon: const Icon(Icons.account_balance_wallet_outlined, size: 20),
-                          helperText: 'You can set the starting balance for this default account.',
-                          helperMaxLines: 2,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                    ] else ...[
-                      // Read-only Balance Banner (Preserves Ledger Consistency for User Accounts)
-                      Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(8),
-                              decoration: BoxDecoration(
-                                color: (isCredit ? AppTheme.dangerRed : AppTheme.emeraldGreen).withValues(alpha: 0.15),
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                Icons.lock_rounded,
-                                size: 16,
-                                color: isCredit ? AppTheme.dangerRed : AppTheme.emeraldGreen,
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      const Flexible(
-                                        child: Text(
-                                          'Current Balance (Locked)',
-                                          style: TextStyle(fontSize: 10.5, color: Colors.grey, fontWeight: FontWeight.w700),
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      CurrencyDisplay(
-                                        amount: isCredit ? -account.balance.abs() : account.balance,
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.w900,
-                                          fontSize: 14,
-                                          color: isCredit ? AppTheme.dangerRed : null,
-                                        ),
-                                      ),
-                                    ],
+                                ScaffoldMessenger.of(this.context).showSnackBar(
+                                  SnackBar(
+                                    content: Text('"$name" added.'),
                                   ),
-                                  const SizedBox(height: 2),
-                                  const Text(
-                                    'Balance is updated automatically via ledger transactions.',
-                                    style: TextStyle(fontSize: 10, color: Colors.grey),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 18),
-                    ],
-
-                    const Text(
-                      'Account Type',
-                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: Colors.grey),
-                    ),
-                    const SizedBox(height: 8),
-                    DropdownButtonFormField<String>(
-                      initialValue: selectedType,
-                      decoration: const InputDecoration(
-                        contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                      ),
-                      items: const [
-                        DropdownMenuItem(value: 'checking', child: Text('Checking / Current Account')),
-                        DropdownMenuItem(value: 'savings', child: Text('Savings Account / Vault')),
-                        DropdownMenuItem(value: 'credit', child: Text('Credit Card (Liability)')),
-                        DropdownMenuItem(value: 'cash', child: Text('Physical Cash Wallet')),
-                        DropdownMenuItem(value: 'loan', child: Text('Personal / Term Loan')),
-                      ],
-                      onChanged: (val) {
-                        if (val != null) {
-                          setState(() {
-                            selectedType = val;
-                          });
-                        }
-                      },
-                    ),
-                    const SizedBox(height: 20),
-                    const Text(
-                      'Accent Hue',
-                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: Colors.grey),
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: colors.map((color) {
-                        final isSelected = selectedColor.toARGB32() == color.toARGB32();
-                        return GestureDetector(
-                          onTap: () {
-                            setState(() {
-                              selectedColor = color;
-                            });
-                          },
-                          child: Container(
-                            width: 36,
-                            height: 36,
-                            decoration: BoxDecoration(
-                              color: color,
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: isSelected ? (isDark ? Colors.white : Colors.black) : Colors.transparent,
-                                width: 2.5,
-                              ),
-                            ),
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                    const SizedBox(height: 20),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                      decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF161F30) : const Color(0xFFF8FAFC),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: isDark ? const Color(0xFF2D3B52) : const Color(0xFFE2E8F0),
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.star_rounded, color: AppTheme.goldAccent, size: 22),
-                          const SizedBox(width: 12),
-                          const Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Set as Default Account',
-                                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
-                                ),
-                                SizedBox(height: 2),
-                                Text(
-                                  'Pre-selected for transactions & quick logging',
-                                  style: TextStyle(fontSize: 10.5, color: Colors.grey),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Switch.adaptive(
-                            value: isDefault,
-                            activeThumbColor: AppTheme.goldAccent,
-                            activeTrackColor: AppTheme.goldAccent.withValues(alpha: 0.4),
-                            onChanged: (val) {
-                              setState(() => isDefault = val);
-                            },
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 28),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextButton(
-                            onPressed: () => Navigator.pop(ctx),
-                            child: const Text('Cancel'),
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: ElevatedButton(
-                            onPressed: () {
-                              final name = nameController.text.trim();
-                              if (name.isNotEmpty) {
-                                final double? updatedBalance = account.isSystem
-                                    ? double.tryParse(balanceController.text.trim()) ?? account.balance
-                                    : null;
-                                ref.read(accountsProvider.notifier).updateAccount(
-                                      id: account.id,
-                                      name: name,
-                                      balance: updatedBalance,
-                                      type: selectedType,
-                                      color: selectedColor,
-                                      isDefault: isDefault,
-                                    );
-                                Navigator.pop(ctx);
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(content: Text('Account updated successfully.')),
                                 );
                               }
                             },
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: AppTheme.wealthGreen,
+                              backgroundColor: emerald,
                               foregroundColor: Colors.white,
+                              elevation: 0,
                               minimumSize: const Size(double.infinity, 50),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
                             ),
-                            child: const Text('Save Changes'),
+                            child: Text(
+                              isEditing ? 'Save Changes' : 'Add Account',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 14.5,
+                              ),
+                            ),
                           ),
                         ),
                       ],
@@ -514,23 +592,17 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
     );
   }
 
-  void _showTransferModal(BuildContext context, List<Account> accounts) {
-    HapticFeedback.lightImpact();
-    showAppModalSheet<void>(
-      context: context,
-      builder: (ctx) => const FastLogModal(initialFlow: 'TRANSFER'),
-    );
-  }
-
   void _confirmDeleteAccount(BuildContext context, Account account) {
+    HapticFeedback.lightImpact();
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Unlink Account', style: TextStyle(fontWeight: FontWeight.w900)),
+        title: const Text(
+          'Unlink Account?',
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
         content: Text(
-          'Are you sure you want to remove "${account.name}"? Past transactions associated with this account will remain in history.',
-          style: const TextStyle(fontSize: 13, height: 1.4),
+          'Remove "${account.name}" from your accounts? Past transactions will remain in history.',
         ),
         actions: [
           TextButton(
@@ -542,15 +614,15 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
               ref.read(accountsProvider.notifier).deleteAccount(account.id);
               Navigator.pop(ctx);
               ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('${account.name} unlinked successfully.')),
+                SnackBar(content: Text('${account.name} unlinked.')),
               );
             },
             style: ElevatedButton.styleFrom(
               backgroundColor: AppTheme.dangerRed,
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              minimumSize: const Size(84, 42),
             ),
-            child: const Text('Remove Account'),
+            child: const Text('Remove'),
           ),
         ],
       ),
@@ -562,18 +634,34 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
     final accounts = ref.watch(accountsProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
+    final bgColor = isDark ? _kDarkBg : _kLightBg;
+    final cardColor = isDark ? _kDarkCard : _kLightCard;
+    final borderColor = isDark
+        ? Colors.white.withValues(alpha: 0.09)
+        : const Color(0xFFDCE3EC);
+    final textPrimary =
+        isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
+    final textMuted =
+        isDark ? const Color(0xFF8B949E) : const Color(0xFF64748B);
+    final emerald = isDark ? _kEmeraldDark : _kEmeraldLight;
+
+    final List<Account> liquidAccounts = [];
+    final List<Account> liabilityAccounts = [];
     double liquidTotal = 0.0;
     double liabilityTotal = 0.0;
 
-    for (var acc in accounts) {
+    for (final acc in accounts) {
       if (acc.type == 'credit' || acc.type == 'loan') {
+        liabilityAccounts.add(acc);
         liabilityTotal += acc.balance.abs();
       } else {
+        liquidAccounts.add(acc);
         liquidTotal += acc.balance;
       }
     }
 
     final totalBalance = liquidTotal - liabilityTotal;
+    final bottomClearance = MediaQuery.viewPaddingOf(context).bottom + 108;
 
     return PopScope(
       canPop: false,
@@ -587,197 +675,244 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
         }
       },
       child: Scaffold(
+        backgroundColor: bgColor,
         appBar: AppBar(
+          backgroundColor: bgColor,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          scrolledUnderElevation: 0,
           leading: const AppBackButton(),
-          title: const Text('Accounts & Cards'),
+          title: Text(
+            'Accounts & Cards',
+            style: TextStyle(
+              fontSize: 19,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.4,
+              color: textPrimary,
+            ),
+          ),
           actions: [
-            IconButton(
-              icon: const Icon(Icons.swap_horiz_rounded),
-              tooltip: 'Transfer',
-              onPressed: () => _showTransferModal(context, accounts),
+            _buildHeaderIconButton(
+              icon: Icons.swap_horiz_rounded,
+              tooltip: 'Transfer Funds',
+              cardColor: cardColor,
+              borderColor: borderColor,
+              iconColor: textPrimary,
+              onTap: _showTransferModal,
             ),
             const SizedBox(width: 8),
+            _buildHeaderIconButton(
+              icon: Icons.add_rounded,
+              tooltip: 'Add Account',
+              cardColor: emerald.withValues(alpha: 0.14),
+              borderColor: emerald.withValues(alpha: 0.55),
+              iconColor: emerald,
+              onTap: () => _showAccountFormSheet(),
+            ),
+            const SizedBox(width: 16),
           ],
         ),
         body: ResponsiveCenter(
-          child: SafeArea(
-            bottom: false,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const SizedBox(height: 8),
-
-                  // Compact Consolidated Valuation & Quick Action Header
-                  FadeSlideTransition(
-                    delay: Duration.zero,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                      decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF131D2E) : Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: isDark ? 0.15 : 0.03),
-                            blurRadius: 10,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Text(
-                                    'NET VALUATION',
-                                    style: TextStyle(
-                                      fontSize: 9.5,
-                                      fontWeight: FontWeight.w800,
-                                      letterSpacing: 1.0,
-                                      color: Colors.grey,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  CurrencyDisplay(
-                                    amount: totalBalance,
-                                    style: const TextStyle(
-                                      fontSize: 20,
-                                      fontWeight: FontWeight.w900,
-                                      letterSpacing: -0.5,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              ElevatedButton.icon(
-                                onPressed: _showAddAccountBottomSheet,
-                                icon: const Icon(Icons.add_rounded, size: 15),
-                                label: const Text('Add Account', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: AppTheme.wealthGreen,
-                                  foregroundColor: Colors.white,
-                                  minimumSize: Size.zero,
-                                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(9),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Row(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: AppTheme.wealthGreen.withValues(alpha: 0.12),
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Text('Liquid: ', style: TextStyle(fontSize: 10, color: Colors.grey, fontWeight: FontWeight.w600)),
-                                    CurrencyDisplay(
-                                      amount: liquidTotal,
-                                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppTheme.emeraldGreen),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: AppTheme.dangerRed.withValues(alpha: 0.12),
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Text('Debt: ', style: TextStyle(fontSize: 10, color: Colors.grey, fontWeight: FontWeight.w600)),
-                                    CurrencyDisplay(
-                                      amount: liabilityTotal,
-                                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppTheme.dangerRed),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
+          child: RefreshIndicator(
+            onRefresh: _onRefresh,
+            color: emerald,
+            backgroundColor: cardColor,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(
+                parent: BouncingScrollPhysics(),
+              ),
+              padding: EdgeInsets.fromLTRB(20, 8, 20, bottomClearance),
+              children: [
+                // Hero Net Worth Summary Card (Matches Dashboard)
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: cardColor,
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(color: borderColor),
+                    boxShadow: isDark
+                        ? null
+                        : [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.04),
+                              blurRadius: 16,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
                   ),
-                  const SizedBox(height: 12),
-
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'LINKED ACCOUNTS (${accounts.length})',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 1.1,
-                          color: Colors.grey,
+                        'Net Worth',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: textMuted,
                         ),
                       ),
-                      TextButton.icon(
-                        onPressed: () => _showTransferModal(context, accounts),
-                        icon: const Icon(Icons.swap_horiz_rounded, size: 16),
-                        label: const Text('Transfer Funds', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-                        style: TextButton.styleFrom(
-                          foregroundColor: AppTheme.emeraldGreen,
-                          minimumSize: Size.zero,
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      const SizedBox(height: 6),
+                      CurrencyDisplay(
+                        amount: totalBalance,
+                        fitScale: true,
+                        style: TextStyle(
+                          fontSize: 30,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -1.0,
+                          color: textPrimary,
                         ),
+                      ),
+                      const SizedBox(height: 16),
+                      Container(height: 1, color: borderColor),
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Cash & Bank',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w500,
+                                    color: textMuted,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                CurrencyDisplay(
+                                  amount: liquidTotal,
+                                  fitScale: true,
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                    color: emerald,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Container(width: 1, height: 30, color: borderColor),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Credit & Debt',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w500,
+                                    color: textMuted,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                CurrencyDisplay(
+                                  amount: liabilityTotal,
+                                  fitScale: true,
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                    color: liabilityTotal > 0
+                                        ? AppTheme.dangerRed
+                                        : textPrimary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
-                  const SizedBox(height: 8),
+                ),
+                const SizedBox(height: 22),
 
-                  // Compact Account List
-                  Expanded(
-                    child: FadeSlideTransition(
-                      delay: const Duration(milliseconds: 70),
-                      child: accounts.isEmpty
-                          ? Center(
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(Icons.credit_card_off_rounded, size: 40, color: Colors.grey.withValues(alpha: 0.4)),
-                                  const SizedBox(height: 10),
-                                  const Text('No Accounts Linked', style: TextStyle(fontWeight: FontWeight.w800)),
-                                  const SizedBox(height: 4),
-                                  const Text('Tap "Add Account" above to link your first card or wallet.', style: TextStyle(fontSize: 12, color: Colors.grey)),
-                                ],
-                              ),
-                            )
-                          : ListView.builder(
-                              physics: const BouncingScrollPhysics(),
-                              padding: EdgeInsets.only(
-                                bottom: MediaQuery.viewPaddingOf(context).bottom + 104,
-                              ),
-                              itemCount: accounts.length,
-                              itemBuilder: (context, index) {
-                                final account = accounts[index];
-                                return _buildCompactAccountTile(context, account, isDark);
-                              },
-                            ),
+                if (accounts.isEmpty)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 42,
                     ),
-                  ),
+                    decoration: BoxDecoration(
+                      color: cardColor,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: borderColor),
+                    ),
+                    child: Column(
+                      children: [
+                        Container(
+                          width: 48,
+                          height: 48,
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? Colors.white.withValues(alpha: 0.05)
+                                : const Color(0xFFF1F5F9),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: borderColor),
+                          ),
+                          child: Icon(
+                            Icons.account_balance_wallet_outlined,
+                            size: 22,
+                            color: textMuted,
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        Text(
+                          'No Accounts Yet',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Tap + above to add your first bank account, wallet, or card.',
+                          style: TextStyle(fontSize: 12.5, color: textMuted),
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
+                    ),
+                  )
+                else ...[
+                  if (liquidAccounts.isNotEmpty) ...[
+                    _buildSectionHeader(
+                      title: 'CASH & BANK',
+                      count: liquidAccounts.length,
+                      textMuted: textMuted,
+                    ),
+                    const SizedBox(height: 8),
+                    _buildAccountsGroupCard(
+                      items: liquidAccounts,
+                      isDark: isDark,
+                      cardColor: cardColor,
+                      borderColor: borderColor,
+                      textPrimary: textPrimary,
+                      textMuted: textMuted,
+                      emerald: emerald,
+                    ),
+                    const SizedBox(height: 20),
+                  ],
+                  if (liabilityAccounts.isNotEmpty) ...[
+                    _buildSectionHeader(
+                      title: 'CREDIT & DEBT',
+                      count: liabilityAccounts.length,
+                      textMuted: textMuted,
+                    ),
+                    const SizedBox(height: 8),
+                    _buildAccountsGroupCard(
+                      items: liabilityAccounts,
+                      isDark: isDark,
+                      cardColor: cardColor,
+                      borderColor: borderColor,
+                      textPrimary: textPrimary,
+                      textMuted: textMuted,
+                      emerald: emerald,
+                    ),
+                  ],
                 ],
-              ),
+              ],
             ),
           ),
         ),
@@ -785,301 +920,247 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
     );
   }
 
-  // --- Compact & High-Density Account Tile ---
-  Widget _buildCompactAccountTile(BuildContext context, Account account, bool isDark) {
-    final isCredit = account.type == 'credit' || account.type == 'loan';
-    final last4 = account.id.length > 4 ? account.id.substring(account.id.length - 4) : account.id;
-
-    IconData icon;
-    String typeLabel;
-
-    switch (account.type) {
-      case 'savings':
-        icon = Icons.savings_rounded;
-        typeLabel = 'Savings Vault';
-        break;
-      case 'credit':
-        icon = Icons.credit_card_rounded;
-        typeLabel = 'Credit Card';
-        break;
-      case 'cash':
-        icon = Icons.payments_rounded;
-        typeLabel = 'Physical Cash';
-        break;
-      case 'loan':
-        icon = Icons.receipt_long_rounded;
-        typeLabel = 'Loan Liability';
-        break;
-      case 'checking':
-      default:
-        icon = Icons.account_balance_rounded;
-        typeLabel = 'Checking Account';
-        break;
-    }
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF131D2E) : Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: account.isDefault
-              ? (isDark ? AppTheme.goldAccent.withValues(alpha: 0.5) : AppTheme.goldAccent.withValues(alpha: 0.6))
-              : (isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
-          width: account.isDefault ? 1.4 : 1.0,
+  Widget _buildHeaderIconButton({
+    required IconData icon,
+    required String tooltip,
+    required Color cardColor,
+    required Color borderColor,
+    required Color iconColor,
+    required VoidCallback onTap,
+  }) {
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(11),
+        child: Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: cardColor,
+            borderRadius: BorderRadius.circular(11),
+            border: Border.all(color: borderColor),
+          ),
+          child: Icon(icon, size: 19, color: iconColor),
         ),
-        boxShadow: [
-          BoxShadow(
-            color: account.isDefault
-                ? AppTheme.goldAccent.withValues(alpha: isDark ? 0.08 : 0.05)
-                : Colors.black.withValues(alpha: isDark ? 0.15 : 0.03),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
+      ),
+    );
+  }
+
+  Widget _buildSectionHeader({
+    required String title,
+    required int count,
+    required Color textMuted,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            title,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.8,
+              color: textMuted,
+            ),
+          ),
+          Text(
+            '$count ${count == 1 ? 'account' : 'accounts'}',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: textMuted,
+            ),
           ),
         ],
       ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(16),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: () => _showEditAccountBottomSheet(account),
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Row(
-              children: [
-                // Icon Container with Account Color
-                Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: account.color.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: account.color.withValues(alpha: 0.35),
-                          width: 1,
-                        ),
-                      ),
-                      child: Icon(icon, color: account.color, size: 22),
-                    ),
-                    if (account.isDefault)
-                      Positioned(
-                        top: -3,
-                        right: -3,
-                        child: Container(
-                          padding: const EdgeInsets.all(2.5),
-                          decoration: BoxDecoration(
-                            color: AppTheme.goldAccent,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: isDark ? const Color(0xFF131D2E) : Colors.white,
-                              width: 1.5,
-                            ),
-                          ),
-                          child: const Icon(
-                            Icons.star_rounded,
-                            size: 9,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(width: 14),
+    );
+  }
 
-                // Account Details (Name & Type)
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
+  Widget _buildAccountsGroupCard({
+    required List<Account> items,
+    required bool isDark,
+    required Color cardColor,
+    required Color borderColor,
+    required Color textPrimary,
+    required Color textMuted,
+    required Color emerald,
+  }) {
+    return Container(
+      decoration: BoxDecoration(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: borderColor),
+        boxShadow: isDark
+            ? null
+            : [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.03),
+                  blurRadius: 12,
+                  offset: const Offset(0, 3),
+                ),
+              ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(19),
+        child: Column(
+          children: List.generate(items.length, (index) {
+            final account = items[index];
+            final isLast = index == items.length - 1;
+            final isLiability =
+                account.type == 'credit' || account.type == 'loan';
+
+            return Column(
+              children: [
+                Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: () => _showAccountFormSheet(existing: account),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 14,
+                      ),
+                      child: Row(
                         children: [
-                          Flexible(
-                            child: Text(
-                              account.name,
-                              style: TextStyle(
-                                fontSize: 14.5,
-                                fontWeight: FontWeight.w800,
-                                color: isDark ? Colors.white : const Color(0xFF0F172A),
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          if (account.isDefault) ...[
-                            const SizedBox(width: 6),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 5.5, vertical: 1.5),
-                              decoration: BoxDecoration(
-                                color: AppTheme.goldAccent.withValues(alpha: 0.15),
-                                borderRadius: BorderRadius.circular(4),
-                                border: Border.all(
-                                  color: AppTheme.goldAccent.withValues(alpha: 0.4),
-                                  width: 0.8,
+                          // Monochrome Icon Box with Subtle Color Indicator Dot
+                          Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              Container(
+                                width: 42,
+                                height: 42,
+                                decoration: BoxDecoration(
+                                  color: isDark
+                                      ? Colors.white.withValues(alpha: 0.05)
+                                      : const Color(0xFFF4F6F9),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(color: borderColor),
+                                ),
+                                child: Icon(
+                                  _iconForType(account.type),
+                                  size: 19,
+                                  color: textPrimary,
                                 ),
                               ),
-                              child: const Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(Icons.star_rounded, size: 10, color: AppTheme.goldAccent),
-                                  SizedBox(width: 2),
-                                  Text(
-                                    'DEFAULT',
-                                    style: TextStyle(
-                                      fontSize: 8.5,
-                                      fontWeight: FontWeight.w900,
-                                      color: AppTheme.goldAccent,
-                                      letterSpacing: 0.3,
+                              Positioned(
+                                right: -2,
+                                bottom: -2,
+                                child: Container(
+                                  width: 11,
+                                  height: 11,
+                                  decoration: BoxDecoration(
+                                    color: account.color,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: cardColor,
+                                      width: 2,
                                     ),
                                   ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                      const SizedBox(height: 3),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Flexible(
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-                              decoration: BoxDecoration(
-                                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
-                                borderRadius: BorderRadius.circular(5),
-                              ),
-                              child: Text(
-                                typeLabel,
-                                style: TextStyle(
-                                  fontSize: 9.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: isDark ? Colors.grey[400] : Colors.grey[700],
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ),
-                          if (last4.isNotEmpty) ...[
-                            const SizedBox(width: 6),
-                            Text(
-                              '•••• $last4',
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.grey[500],
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-
-                // Balance
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    CurrencyDisplay(
-                      amount: isCredit ? -account.balance.abs() : account.balance,
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w900,
-                        color: isCredit
-                            ? AppTheme.dangerRed
-                            : (isDark ? Colors.white : const Color(0xFF0F172A)),
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      isCredit ? 'Outstanding' : 'Available',
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w600,
-                        color: isCredit ? AppTheme.dangerRed.withValues(alpha: 0.8) : Colors.grey[500],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(width: 4),
-
-                // Options Menu
-                PopupMenuButton<String>(
-                  icon: Icon(Icons.more_vert_rounded, size: 18, color: Colors.grey[400]),
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                  onSelected: (val) {
-                    if (val == 'set_default') {
-                      ref.read(accountsProvider.notifier).setDefaultAccount(account.id);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          behavior: SnackBarBehavior.floating,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                          backgroundColor: AppTheme.darkSurface,
-                          content: Row(
-                            children: [
-                              const Icon(Icons.star_rounded, color: AppTheme.goldAccent, size: 20),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  '"${account.name}" set as default account.',
-                                  style: const TextStyle(fontWeight: FontWeight.w700, color: Colors.white),
                                 ),
                               ),
                             ],
                           ),
-                        ),
-                      );
-                    } else if (val == 'edit') {
-                      _showEditAccountBottomSheet(account);
-                    } else if (val == 'delete') {
-                      _confirmDeleteAccount(context, account);
-                    }
-                  },
-                  itemBuilder: (ctx) => [
-                    if (!account.isDefault)
-                      const PopupMenuItem(
-                        value: 'set_default',
-                        child: Row(
-                          children: [
-                            Icon(Icons.star_rounded, size: 16, color: AppTheme.goldAccent),
-                            SizedBox(width: 8),
-                            Text('Set as Default', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-                          ],
-                        ),
-                      ),
-                    const PopupMenuItem(
-                      value: 'edit',
-                      child: Row(
-                        children: [
-                          Icon(Icons.edit_outlined, size: 16),
-                          SizedBox(width: 8),
-                          Text('Edit Account', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                          const SizedBox(width: 13),
+
+                          // Name & Type
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        account.name,
+                                        style: TextStyle(
+                                          fontSize: 14.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: textPrimary,
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                    if (account.isDefault) ...[
+                                      const SizedBox(width: 6),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 6,
+                                          vertical: 1.5,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color:
+                                              emerald.withValues(alpha: 0.14),
+                                          borderRadius:
+                                              BorderRadius.circular(5),
+                                        ),
+                                        child: Text(
+                                          'Default',
+                                          style: TextStyle(
+                                            fontSize: 9.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: emerald,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  _labelForType(account.type),
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    color: textMuted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+
+                          // Balance Value
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              CurrencyDisplay(
+                                amount: isLiability
+                                    ? -account.balance.abs()
+                                    : account.balance,
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                  color: isLiability
+                                      ? AppTheme.dangerRed
+                                      : textPrimary,
+                                ),
+                              ),
+                              const SizedBox(height: 1),
+                              Text(
+                                isLiability ? 'Outstanding' : 'Available',
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  color: textMuted,
+                                ),
+                              ),
+                            ],
+                          ),
                         ],
                       ),
                     ),
-                    const PopupMenuItem(
-                      value: 'delete',
-                      child: Row(
-                        children: [
-                          Icon(Icons.delete_outline_rounded, size: 16, color: AppTheme.dangerRed),
-                          SizedBox(width: 8),
-                          Text('Unlink Account', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppTheme.dangerRed)),
-                        ],
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
+                if (!isLast)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 71, right: 16),
+                    child: Container(height: 1, color: borderColor),
+                  ),
               ],
-            ),
-          ),
+            );
+          }),
         ),
       ),
     );
