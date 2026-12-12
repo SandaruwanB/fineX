@@ -55,7 +55,7 @@ class _TransactionsHistoryPageState
 
   void _scrollStripToIndex(int index) {
     if (!_dayStripScrollController.hasClients) return;
-    const itemExtent = 64.0; // 56px pill + 8px gap
+    const itemExtent = 54.0; // 48px pill + 6px gap
     final viewportWidth = _dayStripScrollController.position.viewportDimension;
     final targetOffset =
         (index * itemExtent) - (viewportWidth / 2) + (itemExtent / 2);
@@ -683,14 +683,19 @@ class _TransactionsHistoryPageState
     }
 
     // 3. Build continuous day-by-day timeline starting from Today (index 0)
-    // Covers last 60 days continuously + any older days that have transactions
+    // Strictly cap at Today — never allow navigating to tomorrow/future days
     final Set<String> dayKeySet = {};
     for (int i = 0; i < 60; i++) {
       dayKeySet.add(
         DateFormat('yyyy-MM-dd').format(todayDay.subtract(Duration(days: i))),
       );
     }
-    dayKeySet.addAll(groupedTxs.keys);
+    for (final k in groupedTxs.keys) {
+      final d = DateTime.parse(k);
+      if (!d.isAfter(todayDay)) {
+        dayKeySet.add(k);
+      }
+    }
     final List<String> dayKeys = dayKeySet.toList()
       ..sort((a, b) => b.compareTo(a));
 
@@ -1005,7 +1010,7 @@ class _TransactionsHistoryPageState
                       )
                     : PageView.builder(
                         controller: _dayPageController,
-                        physics: const BouncingScrollPhysics(),
+                        physics: const ClampingScrollPhysics(),
                         itemCount: dayKeys.length,
                         onPageChanged: (index) {
                           HapticFeedback.selectionClick();
@@ -1466,13 +1471,13 @@ class _TransactionsHistoryPageState
         : Colors.white.withValues(alpha: 0.72);
 
     return SizedBox(
-      height: 66,
+      height: 54,
       child: ListView.separated(
         controller: _dayStripScrollController,
         scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(),
+        physics: const ClampingScrollPhysics(),
         itemCount: dayKeys.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        separatorBuilder: (_, _) => const SizedBox(width: 6),
         itemBuilder: (context, index) {
           final key = dayKeys[index];
           final date = DateTime.parse(key);
@@ -1487,15 +1492,15 @@ class _TransactionsHistoryPageState
                   : DateFormat('EEE').format(date).toUpperCase());
 
           return InkWell(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(12),
             onTap: () => _selectDay(index),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 140),
-              width: 56,
-              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+              width: 48,
+              padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 3),
               decoration: BoxDecoration(
                 color: isSelected ? activeBg : cardColor,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(12),
                 border: Border.all(
                   color: isSelected ? activeBg : borderColor,
                 ),
@@ -1509,25 +1514,25 @@ class _TransactionsHistoryPageState
                     Text(
                       topLabel,
                       style: TextStyle(
-                        fontSize: 9,
-                        height: 1.1,
+                        fontSize: 8.5,
+                        height: 1.05,
                         fontWeight: FontWeight.w800,
-                        letterSpacing: 0.4,
+                        letterSpacing: 0.3,
                         color: isSelected ? activeMuted : textMuted,
                       ),
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 1.5),
                     Text(
                       '${date.day}',
                       style: TextStyle(
-                        fontSize: 16,
-                        height: 1.1,
+                        fontSize: 14,
+                        height: 1.05,
                         fontWeight: FontWeight.w800,
                         fontFeatures: const [FontFeature.tabularFigures()],
                         color: isSelected ? activeText : textPrimary,
                       ),
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 1.5),
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -1535,17 +1540,17 @@ class _TransactionsHistoryPageState
                         Text(
                           DateFormat('MMM').format(date).toUpperCase(),
                           style: TextStyle(
-                            fontSize: 8.5,
-                            height: 1.1,
+                            fontSize: 8,
+                            height: 1.05,
                             fontWeight: FontWeight.w700,
                             color: isSelected ? activeMuted : textMuted,
                           ),
                         ),
                         if (hasTxs) ...[
-                          const SizedBox(width: 3),
+                          const SizedBox(width: 2.5),
                           Container(
-                            width: 4,
-                            height: 4,
+                            width: 3.5,
+                            height: 3.5,
                             decoration: BoxDecoration(
                               color: emerald,
                               shape: BoxShape.circle,
