@@ -142,11 +142,17 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                 ),
                 const SizedBox(width: 10),
                 CurrencyDisplay(
-                  amount: tx.flowDirection == 'INFLOW' ? tx.amount : -tx.amount,
+                  amount: tx.flowDirection == 'INFLOW'
+                      ? tx.amount
+                      : (tx.flowDirection == 'TRANSFER' ? tx.amount : -tx.amount),
                   style: TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 17,
-                    color: tx.flowDirection == 'INFLOW' ? emerald : textPrimary,
+                    color: tx.flowDirection == 'INFLOW'
+                        ? emerald
+                        : (tx.flowDirection == 'TRANSFER'
+                            ? textPrimary
+                            : AppTheme.dangerRed),
                   ),
                 ),
               ],
@@ -1393,11 +1399,19 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
                               CurrencyDisplay(
-                                amount: isInflow ? tx.amount : -tx.amount,
+                                amount: isInflow
+                                    ? tx.amount
+                                    : (tx.flowDirection == 'TRANSFER'
+                                        ? tx.amount
+                                        : -tx.amount),
                                 style: TextStyle(
                                   fontWeight: FontWeight.w800,
                                   fontSize: 14,
-                                  color: isInflow ? emerald : textPrimary,
+                                  color: isInflow
+                                      ? emerald
+                                      : (tx.flowDirection == 'TRANSFER'
+                                          ? textPrimary
+                                          : AppTheme.dangerRed),
                                 ),
                               ),
                               const SizedBox(height: 2),

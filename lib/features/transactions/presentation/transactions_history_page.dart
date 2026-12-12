@@ -720,7 +720,9 @@ class _TransactionsHistoryPageState
                     style: TextStyle(
                       fontWeight: FontWeight.w800,
                       fontSize: 17,
-                      color: isCredit ? emerald : textPrimary,
+                      color: isCredit
+                          ? emerald
+                          : (isTransfer ? textPrimary : AppTheme.dangerRed),
                     ),
                   ),
                 ],
@@ -2303,7 +2305,7 @@ class _TransactionsHistoryPageState
                   fontWeight: FontWeight.w700,
                   color: isCredit
                       ? emerald
-                      : (isTransfer ? textMuted : textPrimary),
+                      : (isTransfer ? textPrimary : AppTheme.dangerRed),
                 ),
               ),
             ],
