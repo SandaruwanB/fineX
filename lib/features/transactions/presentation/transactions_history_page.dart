@@ -47,6 +47,7 @@ class _TransactionsHistoryPageState
   DateTimeRange? _customDateRange;
   String _selectedFlow = 'ALL'; // 'ALL', 'INFLOW', 'OUTFLOW', 'TRANSFER'
   String? _selectedAccountId; // null = All accounts
+  String? _selectedDateKey; // null = All days, or 'yyyy-MM-dd'
   String _searchQuery = '';
   final TextEditingController _searchController = TextEditingController();
   bool _isSearchExpanded = false;
@@ -846,6 +847,49 @@ class _TransactionsHistoryPageState
     final sortedDateKeys = groupedTxs.keys.toList()
       ..sort((a, b) => b.compareTo(a));
 
+    // Build horizontal day-by-day strip (Today going right day-by-day + any older tx days)
+    final todayDay = DateTime(now.year, now.month, now.day);
+    final Set<String> stripKeySet = {};
+    if (_selectedHorizon == HistoryTimeHorizon.custom && _customDateRange != null) {
+      final endDay = DateTime(
+        _customDateRange!.end.year,
+        _customDateRange!.end.month,
+        _customDateRange!.end.day,
+      );
+      final startDay = DateTime(
+        _customDateRange!.start.year,
+        _customDateRange!.start.month,
+        _customDateRange!.start.day,
+      );
+      final totalDays = endDay.difference(startDay).inDays.clamp(0, 60);
+      for (int i = 0; i <= totalDays; i++) {
+        stripKeySet.add(
+          DateFormat('yyyy-MM-dd').format(endDay.subtract(Duration(days: i))),
+        );
+      }
+    } else {
+      final int recentDays = _selectedHorizon == HistoryTimeHorizon.thisMonth
+          ? now.day
+          : 30;
+      for (int i = 0; i < recentDays; i++) {
+        stripKeySet.add(
+          DateFormat('yyyy-MM-dd').format(todayDay.subtract(Duration(days: i))),
+        );
+      }
+    }
+    stripKeySet.addAll(sortedDateKeys);
+    final List<String> dayStripKeys = stripKeySet.toList()
+      ..sort((a, b) => b.compareTo(a));
+
+    final String? effectiveDateKey =
+        (_selectedDateKey != null && dayStripKeys.contains(_selectedDateKey))
+            ? _selectedDateKey
+            : null;
+
+    final List<String> visibleDateKeys = effectiveDateKey != null
+        ? (groupedTxs.containsKey(effectiveDateKey) ? [effectiveDateKey] : [])
+        : sortedDateKeys;
+
     final selectedAccountName = _selectedAccountId == null
         ? 'All Accounts'
         : accounts
@@ -1109,6 +1153,22 @@ class _TransactionsHistoryPageState
                             ],
                           ),
                         ),
+                        const SizedBox(height: 14),
+
+                        // Horizontal Day-by-Day Scroll Strip
+                        _buildDayStrip(
+                          dayStripKeys: dayStripKeys,
+                          groupedTxs: groupedTxs,
+                          effectiveDateKey: effectiveDateKey,
+                          totalCount: displayedTxs.length,
+                          todayDay: todayDay,
+                          isDark: isDark,
+                          cardColor: cardColor,
+                          borderColor: borderColor,
+                          textPrimary: textPrimary,
+                          textMuted: textMuted,
+                          emerald: emerald,
+                        ),
                         const SizedBox(height: 18),
                       ],
                     ),
@@ -1116,15 +1176,15 @@ class _TransactionsHistoryPageState
                 ),
 
                 // Empty State OR Grouped Date Cards
-                if (displayedTxs.isEmpty)
+                if (visibleDateKeys.isEmpty)
                   SliverPadding(
-                    padding: EdgeInsets.fromLTRB(20, 24, 20, bottomClearance),
+                    padding: EdgeInsets.fromLTRB(20, 16, 20, bottomClearance),
                     sliver: SliverToBoxAdapter(
                       child: Container(
                         width: double.infinity,
                         padding: const EdgeInsets.symmetric(
                           horizontal: 24,
-                          vertical: 40,
+                          vertical: 36,
                         ),
                         decoration: BoxDecoration(
                           color: cardColor,
@@ -1151,21 +1211,54 @@ class _TransactionsHistoryPageState
                             ),
                             const SizedBox(height: 14),
                             Text(
-                              'No Transactions Found',
+                              effectiveDateKey != null
+                                  ? 'No Activity on ${DateFormat('EEE, dd MMM').format(DateTime.parse(effectiveDateKey))}'
+                                  : 'No Transactions Found',
                               style: TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w700,
                                 color: textPrimary,
                               ),
+                              textAlign: TextAlign.center,
                             ),
                             const SizedBox(height: 4),
                             Text(
                               _searchQuery.isNotEmpty
                                   ? 'No entries match "$_searchQuery".'
-                                  : 'No transactions recorded for the selected filters.',
+                                  : (effectiveDateKey != null
+                                      ? 'Scroll right to check other days or view all.'
+                                      : 'No transactions recorded for the selected filters.'),
                               style: TextStyle(fontSize: 12.5, color: textMuted),
                               textAlign: TextAlign.center,
                             ),
+                            if (effectiveDateKey != null) ...[
+                              const SizedBox(height: 14),
+                              InkWell(
+                                onTap: () {
+                                  HapticFeedback.selectionClick();
+                                  setState(() => _selectedDateKey = null);
+                                },
+                                borderRadius: BorderRadius.circular(10),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 8,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: emerald.withValues(alpha: 0.14),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Text(
+                                    'Show All Days',
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: emerald,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                       ),
@@ -1175,9 +1268,9 @@ class _TransactionsHistoryPageState
                   SliverPadding(
                     padding: EdgeInsets.fromLTRB(20, 0, 20, bottomClearance),
                     sliver: SliverList.builder(
-                      itemCount: sortedDateKeys.length,
+                      itemCount: visibleDateKeys.length,
                       itemBuilder: (context, dateIndex) {
-                        final dateKey = sortedDateKeys[dateIndex];
+                        final dateKey = visibleDateKeys[dateIndex];
                         final txsOnDate = groupedTxs[dateKey]!;
                         final parsedDate = DateTime.parse(dateKey);
 
@@ -1758,6 +1851,175 @@ class _TransactionsHistoryPageState
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildDayStrip({
+    required List<String> dayStripKeys,
+    required Map<String, List<Transaction>> groupedTxs,
+    required String? effectiveDateKey,
+    required int totalCount,
+    required DateTime todayDay,
+    required bool isDark,
+    required Color cardColor,
+    required Color borderColor,
+    required Color textPrimary,
+    required Color textMuted,
+    required Color emerald,
+  }) {
+    final activeBg = isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
+    final activeText = isDark ? const Color(0xFF0B0D10) : Colors.white;
+    final activeMuted = isDark
+        ? const Color(0xFF475569)
+        : Colors.white.withValues(alpha: 0.72);
+
+    return SizedBox(
+      height: 68,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
+        itemCount: dayStripKeys.length + 1,
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        itemBuilder: (context, index) {
+          if (index == 0) {
+            final isSelected = effectiveDateKey == null;
+            return InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () {
+                HapticFeedback.selectionClick();
+                setState(() => _selectedDateKey = null);
+              },
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 140),
+                width: 58,
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                decoration: BoxDecoration(
+                  color: isSelected ? activeBg : cardColor,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: isSelected ? activeBg : borderColor,
+                  ),
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      'ALL',
+                      style: TextStyle(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.6,
+                        color: isSelected ? activeMuted : textMuted,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '$totalCount',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                        color: isSelected ? activeText : textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      'DAYS',
+                      style: TextStyle(
+                        fontSize: 8.5,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.5,
+                        color: isSelected ? activeMuted : textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
+
+          final key = dayStripKeys[index - 1];
+          final date = DateTime.parse(key);
+          final isSelected = effectiveDateKey == key;
+          final hasTxs = groupedTxs.containsKey(key);
+          final diffDays = todayDay.difference(date).inDays;
+
+          final String topLabel = diffDays == 0
+              ? 'TODAY'
+              : (diffDays == 1
+                  ? 'YEST'
+                  : DateFormat('EEE').format(date).toUpperCase());
+
+          return InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: () {
+              HapticFeedback.selectionClick();
+              setState(() => _selectedDateKey = key);
+            },
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 140),
+              width: 56,
+              padding: const EdgeInsets.symmetric(vertical: 7),
+              decoration: BoxDecoration(
+                color: isSelected ? activeBg : cardColor,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: isSelected ? activeBg : borderColor,
+                ),
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    topLabel,
+                    style: TextStyle(
+                      fontSize: 9,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.4,
+                      color: isSelected ? activeMuted : textMuted,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${date.day}',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                      color: isSelected ? activeText : textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        DateFormat('MMM').format(date).toUpperCase(),
+                        style: TextStyle(
+                          fontSize: 8.5,
+                          fontWeight: FontWeight.w700,
+                          color: isSelected ? activeMuted : textMuted,
+                        ),
+                      ),
+                      if (hasTxs) ...[
+                        const SizedBox(width: 3),
+                        Container(
+                          width: 4,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: emerald,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
   }
