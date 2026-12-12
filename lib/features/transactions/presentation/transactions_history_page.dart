@@ -37,6 +37,8 @@ class _TransactionsHistoryPageState
     extends ConsumerState<TransactionsHistoryPage> {
   String _selectedFlow = 'ALL'; // 'ALL', 'INFLOW', 'OUTFLOW', 'TRANSFER'
   String? _selectedAccountId; // null = All accounts
+  DateTimeRange? _customDateRange; // non-null = Date Range filter active
+  String? _pinnedSingleDateKey; // keeps manually picked older dates in strip
   String _searchQuery = '';
   bool _isSearchExpanded = false;
   int _currentDayIndex = 0; // 0 = Today (default)
@@ -71,17 +73,329 @@ class _TransactionsHistoryPageState
   }
 
   void _selectDay(int index) {
-    if (_currentDayIndex == index) return;
+    if (_customDateRange == null && _currentDayIndex == index) return;
     HapticFeedback.selectionClick();
-    setState(() => _currentDayIndex = index);
-    if (_dayPageController.hasClients) {
-      _dayPageController.animateToPage(
-        index,
-        duration: const Duration(milliseconds: 240),
-        curve: Curves.easeOutCubic,
-      );
+    setState(() {
+      _customDateRange = null;
+      _currentDayIndex = index;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_dayPageController.hasClients) {
+        _dayPageController.animateToPage(
+          index,
+          duration: const Duration(milliseconds: 240),
+          curve: Curves.easeOutCubic,
+        );
+      }
+      _scrollStripToIndex(index);
+    });
+  }
+
+  void _showDateFilterSheet(List<String> currentDayKeys, bool isDark) {
+    HapticFeedback.selectionClick();
+    final now = DateTime.now();
+    final todayDay = DateTime(now.year, now.month, now.day);
+    final emerald = isDark ? _kEmeraldDark : _kEmeraldLight;
+    final textPrimary =
+        isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
+    final textMuted =
+        isDark ? const Color(0xFF8B949E) : const Color(0xFF64748B);
+    final borderColor = AppModalSheet.borderColor(isDark);
+    final secondarySurface = AppModalSheet.secondarySurfaceColor(isDark);
+
+    void applyRange(DateTime start, DateTime end) {
+      HapticFeedback.selectionClick();
+      setState(() {
+        _customDateRange = DateTimeRange(start: start, end: end);
+      });
     }
-    _scrollStripToIndex(index);
+
+    showAppModalSheet<void>(
+      context: context,
+      builder: (ctx) => AppModalSheet(
+        includeKeyboardInset: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Filter by Date',
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.3,
+                    color: textPrimary,
+                  ),
+                ),
+                if (_customDateRange != null)
+                  InkWell(
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      Navigator.pop(ctx);
+                      setState(() => _customDateRange = null);
+                    },
+                    borderRadius: BorderRadius.circular(8),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 4,
+                      ),
+                      child: Text(
+                        'Clear',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: emerald,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 14),
+
+            // 1. Pick Single Date
+            _buildDateSheetAction(
+              icon: Icons.event_rounded,
+              title: 'Jump to Specific Date',
+              subtitle: 'Open a single day directly',
+              secondarySurface: secondarySurface,
+              borderColor: borderColor,
+              textPrimary: textPrimary,
+              textMuted: textMuted,
+              emerald: emerald,
+              onTap: () async {
+                Navigator.pop(ctx);
+                final initial = _currentDayIndex < currentDayKeys.length
+                    ? DateTime.parse(currentDayKeys[_currentDayIndex])
+                    : todayDay;
+                final picked = await showDatePicker(
+                  context: context,
+                  initialDate: initial.isAfter(todayDay) ? todayDay : initial,
+                  firstDate: DateTime(2015),
+                  lastDate: todayDay,
+                );
+                if (picked != null && mounted) {
+                  final pickedKey = DateFormat('yyyy-MM-dd').format(picked);
+                  final updatedSet = {...currentDayKeys, pickedKey};
+                  final updatedList = updatedSet.toList()
+                    ..sort((a, b) => b.compareTo(a));
+                  final targetIndex = updatedList.indexOf(pickedKey);
+
+                  setState(() {
+                    _customDateRange = null;
+                    _pinnedSingleDateKey = pickedKey;
+                    _currentDayIndex = targetIndex >= 0 ? targetIndex : 0;
+                  });
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (_dayPageController.hasClients && targetIndex >= 0) {
+                      _dayPageController.jumpToPage(targetIndex);
+                    }
+                    if (targetIndex >= 0) {
+                      _scrollStripToIndex(targetIndex);
+                    }
+                  });
+                }
+              },
+            ),
+            const SizedBox(height: 8),
+
+            // 2. Pick Custom Date Range
+            _buildDateSheetAction(
+              icon: Icons.date_range_rounded,
+              title: 'Custom Date Range',
+              subtitle: _customDateRange != null
+                  ? '${DateFormat('dd MMM yyyy').format(_customDateRange!.start)} – ${DateFormat('dd MMM yyyy').format(_customDateRange!.end)}'
+                  : 'Select start and end dates',
+              secondarySurface: secondarySurface,
+              borderColor: borderColor,
+              textPrimary: textPrimary,
+              textMuted: textMuted,
+              emerald: emerald,
+              isHighlighted: _customDateRange != null,
+              onTap: () async {
+                Navigator.pop(ctx);
+                final picked = await showDateRangePicker(
+                  context: context,
+                  firstDate: DateTime(2015),
+                  lastDate: todayDay,
+                  initialDateRange: _customDateRange ??
+                      DateTimeRange(
+                        start: todayDay.subtract(const Duration(days: 6)),
+                        end: todayDay,
+                      ),
+                );
+                if (picked != null && mounted) {
+                  applyRange(picked.start, picked.end);
+                }
+              },
+            ),
+            const SizedBox(height: 14),
+
+            Text(
+              'QUICK RANGES',
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.7,
+                color: textMuted,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: _buildQuickRangeChip(
+                    label: 'Last 7 Days',
+                    secondarySurface: secondarySurface,
+                    borderColor: borderColor,
+                    textPrimary: textPrimary,
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      applyRange(
+                        todayDay.subtract(const Duration(days: 6)),
+                        todayDay,
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _buildQuickRangeChip(
+                    label: 'This Month',
+                    secondarySurface: secondarySurface,
+                    borderColor: borderColor,
+                    textPrimary: textPrimary,
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      applyRange(
+                        DateTime(todayDay.year, todayDay.month, 1),
+                        todayDay,
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _buildQuickRangeChip(
+                    label: 'Last 30 Days',
+                    secondarySurface: secondarySurface,
+                    borderColor: borderColor,
+                    textPrimary: textPrimary,
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      applyRange(
+                        todayDay.subtract(const Duration(days: 29)),
+                        todayDay,
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDateSheetAction({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required Color secondarySurface,
+    required Color borderColor,
+    required Color textPrimary,
+    required Color textMuted,
+    required Color emerald,
+    bool isHighlighted = false,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            color: secondarySurface,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: isHighlighted ? emerald.withValues(alpha: 0.65) : borderColor,
+            ),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: emerald.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Icon(icon, size: 19, color: emerald),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      subtitle,
+                      style: TextStyle(fontSize: 11.5, color: textMuted),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right_rounded, size: 19, color: textMuted),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildQuickRangeChip({
+    required String label,
+    required Color secondarySurface,
+    required Color borderColor,
+    required Color textPrimary,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(11),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        decoration: BoxDecoration(
+          color: secondarySurface,
+          borderRadius: BorderRadius.circular(11),
+          border: Border.all(color: borderColor),
+        ),
+        alignment: Alignment.center,
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: textPrimary,
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _onRefresh() async {
@@ -696,10 +1010,39 @@ class _TransactionsHistoryPageState
         dayKeySet.add(k);
       }
     }
+    if (_pinnedSingleDateKey != null) {
+      final d = DateTime.parse(_pinnedSingleDateKey!);
+      if (!d.isAfter(todayDay)) {
+        dayKeySet.add(_pinnedSingleDateKey!);
+      }
+    }
     final List<String> dayKeys = dayKeySet.toList()
       ..sort((a, b) => b.compareTo(a));
 
     final safeDayIndex = _currentDayIndex.clamp(0, dayKeys.length - 1);
+
+    // Date-range filtered subset (when a manual date range is active)
+    final List<Transaction> rangeTxs = _customDateRange == null
+        ? const []
+        : filteredTxs.where((tx) {
+            final start = DateTime(
+              _customDateRange!.start.year,
+              _customDateRange!.start.month,
+              _customDateRange!.start.day,
+            );
+            final end = DateTime(
+              _customDateRange!.end.year,
+              _customDateRange!.end.month,
+              _customDateRange!.end.day,
+              23,
+              59,
+              59,
+            );
+            return !tx.timestamp.isBefore(start) && !tx.timestamp.isAfter(end);
+          }).toList();
+
+    final List<Transaction> exportableTxs =
+        _customDateRange != null ? rangeTxs : filteredTxs;
 
     final selectedAccountName = _selectedAccountId == null
         ? 'All Accounts'
@@ -747,7 +1090,7 @@ class _TransactionsHistoryPageState
             ),
           ),
           actions: [
-            if (safeDayIndex != 0) ...[
+            if (_customDateRange == null && safeDayIndex != 0) ...[
               InkWell(
                 onTap: () => _selectDay(0),
                 borderRadius: BorderRadius.circular(10),
@@ -772,6 +1115,20 @@ class _TransactionsHistoryPageState
               ),
               const SizedBox(width: 8),
             ],
+            _buildHeaderIconButton(
+              icon: Icons.date_range_rounded,
+              tooltip: 'Filter by Date or Range',
+              isDark: isDark,
+              cardColor: _customDateRange != null
+                  ? emerald.withValues(alpha: 0.14)
+                  : cardColor,
+              borderColor: _customDateRange != null
+                  ? emerald.withValues(alpha: 0.6)
+                  : borderColor,
+              iconColor: _customDateRange != null ? emerald : textPrimary,
+              onTap: () => _showDateFilterSheet(dayKeys, isDark),
+            ),
+            const SizedBox(width: 8),
             _buildHeaderIconButton(
               icon: _isSearchExpanded
                   ? Icons.close_rounded
@@ -801,7 +1158,7 @@ class _TransactionsHistoryPageState
               borderColor: borderColor,
               iconColor: textPrimary,
               onTap: () => _exportLedger(
-                filteredTxs,
+                exportableTxs,
                 categories,
                 accounts,
                 baseCurrency,
@@ -975,29 +1332,83 @@ class _TransactionsHistoryPageState
                     ),
                     const SizedBox(height: 10),
 
-                    // Horizontal Day-by-Day Strip (synced with PageView)
-                    _buildDayStrip(
-                      dayKeys: dayKeys,
-                      groupedTxs: groupedTxs,
-                      activeIndex: safeDayIndex,
-                      todayDay: todayDay,
-                      isDark: isDark,
-                      cardColor: cardColor,
-                      borderColor: borderColor,
-                      textPrimary: textPrimary,
-                      textMuted: textMuted,
-                      emerald: emerald,
-                    ),
+                    // Active Date Range Banner OR Horizontal Day-by-Day Strip
+                    if (_customDateRange != null)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 9,
+                        ),
+                        decoration: BoxDecoration(
+                          color: cardColor,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: emerald.withValues(alpha: 0.45),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.date_range_rounded,
+                              size: 16,
+                              color: emerald,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                '${DateFormat('dd MMM yyyy').format(_customDateRange!.start)} – ${DateFormat('dd MMM yyyy').format(_customDateRange!.end)}  •  ${rangeTxs.length} ${rangeTxs.length == 1 ? 'entry' : 'entries'}',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: textPrimary,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            InkWell(
+                              onTap: () {
+                                HapticFeedback.selectionClick();
+                                setState(() => _customDateRange = null);
+                              },
+                              borderRadius: BorderRadius.circular(8),
+                              child: Padding(
+                                padding: const EdgeInsets.all(2),
+                                child: Icon(
+                                  Icons.close_rounded,
+                                  size: 17,
+                                  color: textMuted,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    else
+                      _buildDayStrip(
+                        dayKeys: dayKeys,
+                        groupedTxs: groupedTxs,
+                        activeIndex: safeDayIndex,
+                        todayDay: todayDay,
+                        isDark: isDark,
+                        cardColor: cardColor,
+                        borderColor: borderColor,
+                        textPrimary: textPrimary,
+                        textMuted: textMuted,
+                        emerald: emerald,
+                      ),
                   ],
                 ),
               ),
               const SizedBox(height: 12),
 
-              // Main Expanded Area: Swipe Left/Right Day-by-Day Transactions
+              // Main Expanded Area: Search OR Date Range OR Swipe Day-by-Day
               Expanded(
                 child: _searchQuery.isNotEmpty
                     ? _buildSearchResultsList(
-                        filteredTxs: filteredTxs,
+                        filteredTxs:
+                            _customDateRange != null ? rangeTxs : filteredTxs,
                         categories: categories,
                         accounts: accounts,
                         isDark: isDark,
@@ -1008,24 +1419,10 @@ class _TransactionsHistoryPageState
                         emerald: emerald,
                         bottomClearance: bottomClearance,
                       )
-                    : PageView.builder(
-                        controller: _dayPageController,
-                        physics: const ClampingScrollPhysics(),
-                        itemCount: dayKeys.length,
-                        onPageChanged: (index) {
-                          HapticFeedback.selectionClick();
-                          setState(() => _currentDayIndex = index);
-                          _scrollStripToIndex(index);
-                        },
-                        itemBuilder: (context, index) {
-                          final dateKey = dayKeys[index];
-                          final txsOnDate = groupedTxs[dateKey] ?? const [];
-                          final parsedDate = DateTime.parse(dateKey);
-
-                          return _buildDayPage(
-                            parsedDate: parsedDate,
+                    : (_customDateRange != null
+                        ? _buildDateRangeList(
+                            rangeTxs: rangeTxs,
                             todayDay: todayDay,
-                            txsOnDate: txsOnDate,
                             categories: categories,
                             accounts: accounts,
                             isDark: isDark,
@@ -1035,9 +1432,37 @@ class _TransactionsHistoryPageState
                             textMuted: textMuted,
                             emerald: emerald,
                             bottomClearance: bottomClearance,
-                          );
-                        },
-                      ),
+                          )
+                        : PageView.builder(
+                            controller: _dayPageController,
+                            physics: const ClampingScrollPhysics(),
+                            itemCount: dayKeys.length,
+                            onPageChanged: (index) {
+                              HapticFeedback.selectionClick();
+                              setState(() => _currentDayIndex = index);
+                              _scrollStripToIndex(index);
+                            },
+                            itemBuilder: (context, index) {
+                              final dateKey = dayKeys[index];
+                              final txsOnDate = groupedTxs[dateKey] ?? const [];
+                              final parsedDate = DateTime.parse(dateKey);
+
+                              return _buildDayPage(
+                                parsedDate: parsedDate,
+                                todayDay: todayDay,
+                                txsOnDate: txsOnDate,
+                                categories: categories,
+                                accounts: accounts,
+                                isDark: isDark,
+                                cardColor: cardColor,
+                                borderColor: borderColor,
+                                textPrimary: textPrimary,
+                                textMuted: textMuted,
+                                emerald: emerald,
+                                bottomClearance: bottomClearance,
+                              );
+                            },
+                          )),
               ),
             ],
           ),
@@ -1215,6 +1640,198 @@ class _TransactionsHistoryPageState
               ),
             ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildDateRangeList({
+    required List<Transaction> rangeTxs,
+    required DateTime todayDay,
+    required List<AppCategory> categories,
+    required List<Account> accounts,
+    required bool isDark,
+    required Color cardColor,
+    required Color borderColor,
+    required Color textPrimary,
+    required Color textMuted,
+    required Color emerald,
+    required double bottomClearance,
+  }) {
+    if (rangeTxs.isEmpty) {
+      return RefreshIndicator(
+        onRefresh: _onRefresh,
+        color: emerald,
+        backgroundColor: cardColor,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(
+            parent: BouncingScrollPhysics(),
+          ),
+          padding: EdgeInsets.fromLTRB(20, 8, 20, bottomClearance),
+          children: [
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 44),
+              decoration: BoxDecoration(
+                color: cardColor,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: borderColor),
+              ),
+              child: Column(
+                children: [
+                  Container(
+                    width: 46,
+                    height: 46,
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.05)
+                          : const Color(0xFFF1F5F9),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: borderColor),
+                    ),
+                    child: Icon(
+                      Icons.date_range_rounded,
+                      size: 21,
+                      color: textMuted,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    'No Transactions in Range',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Try choosing a wider date range or clearing the filter.',
+                    style: TextStyle(fontSize: 12.5, color: textMuted),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final Map<String, List<Transaction>> grouped = {};
+    for (final tx in rangeTxs) {
+      final key = DateFormat('yyyy-MM-dd').format(tx.timestamp);
+      grouped.putIfAbsent(key, () => []).add(tx);
+    }
+    final sortedKeys = grouped.keys.toList()..sort((a, b) => b.compareTo(a));
+
+    return RefreshIndicator(
+      onRefresh: _onRefresh,
+      color: emerald,
+      backgroundColor: cardColor,
+      child: ListView.builder(
+        physics: const AlwaysScrollableScrollPhysics(
+          parent: BouncingScrollPhysics(),
+        ),
+        padding: EdgeInsets.fromLTRB(20, 2, 20, bottomClearance),
+        itemCount: sortedKeys.length,
+        itemBuilder: (context, idx) {
+          final dateKey = sortedKeys[idx];
+          final txsOnDate = grouped[dateKey]!;
+          final parsedDate = DateTime.parse(dateKey);
+          final diffDays = todayDay.difference(parsedDate).inDays;
+
+          final String dateTitle;
+          if (diffDays == 0) {
+            dateTitle = 'Today, ${DateFormat('dd MMM').format(parsedDate)}';
+          } else if (diffDays == 1) {
+            dateTitle = 'Yesterday, ${DateFormat('dd MMM').format(parsedDate)}';
+          } else if (parsedDate.year == todayDay.year) {
+            dateTitle = DateFormat('EEE, dd MMM').format(parsedDate);
+          } else {
+            dateTitle = DateFormat('EEE, dd MMM yyyy').format(parsedDate);
+          }
+
+          double dayNet = 0.0;
+          bool hasCashFlow = false;
+          for (final t in txsOnDate) {
+            if (t.flowDirection == 'INFLOW') {
+              dayNet += t.amount;
+              hasCashFlow = true;
+            } else if (t.flowDirection == 'OUTFLOW') {
+              dayNet -= t.amount;
+              hasCashFlow = true;
+            }
+          }
+
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(2, 0, 2, 8),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        dateTitle,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: textPrimary,
+                        ),
+                      ),
+                      if (hasCashFlow)
+                        CurrencyDisplay(
+                          amount: dayNet,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: dayNet > 0 ? emerald : textMuted,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                Container(
+                  decoration: BoxDecoration(
+                    color: cardColor,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: borderColor),
+                    boxShadow: isDark
+                        ? null
+                        : [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.03),
+                              blurRadius: 12,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(19),
+                    child: Column(
+                      children: List.generate(txsOnDate.length, (i) {
+                        return _buildResolvedRow(
+                          tx: txsOnDate[i],
+                          isLast: i == txsOnDate.length - 1,
+                          showDateInSubtitle: false,
+                          categories: categories,
+                          accounts: accounts,
+                          isDark: isDark,
+                          borderColor: borderColor,
+                          textPrimary: textPrimary,
+                          textMuted: textMuted,
+                          emerald: emerald,
+                        );
+                      }),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }
