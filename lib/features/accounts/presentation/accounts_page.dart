@@ -8,7 +8,7 @@ import '../../../core/widgets/currency_display.dart';
 import '../../../core/widgets/fade_slide_transition.dart';
 import '../../../core/widgets/responsive_layout.dart';
 import '../accounts_provider.dart';
-import '../../transactions/transactions_provider.dart';
+import '../../transactions/presentation/fast_log_modal.dart';
 
 class AccountsPage extends ConsumerStatefulWidget {
   const AccountsPage({super.key});
@@ -515,104 +515,10 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
   }
 
   void _showTransferModal(BuildContext context, List<Account> accounts) {
-    if (accounts.length < 2) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('You need at least 2 accounts to execute a transfer.')),
-      );
-      return;
-    }
-
-    String sourceId = accounts[0].id;
-    String targetId = accounts[1].id;
-    final amountController = TextEditingController();
-
+    HapticFeedback.lightImpact();
     showAppModalSheet<void>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (context, setState) {
-          return AppModalSheet(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Instant Account Transfer', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
-                const SizedBox(height: 20),
-
-                // Source Account
-                DropdownButtonFormField<String>(
-                  initialValue: sourceId,
-                  decoration: const InputDecoration(labelText: 'From Source Account'),
-                  items: accounts.map((a) => DropdownMenuItem(value: a.id, child: Text(a.name))).toList(),
-                  onChanged: (val) {
-                    if (val != null) setState(() => sourceId = val);
-                  },
-                ),
-                const SizedBox(height: 16),
-
-                // Target Account
-                DropdownButtonFormField<String>(
-                  initialValue: targetId,
-                  decoration: const InputDecoration(labelText: 'To Destination Account'),
-                  items: accounts.map((a) => DropdownMenuItem(value: a.id, child: Text(a.name))).toList(),
-                  onChanged: (val) {
-                    if (val != null) setState(() => targetId = val);
-                  },
-                ),
-                const SizedBox(height: 16),
-
-                // Transfer Amount
-                TextField(
-                  controller: amountController,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(labelText: 'Transfer Amount', hintText: '0.00'),
-                ),
-                const SizedBox(height: 24),
-
-                ElevatedButton(
-                  onPressed: () async {
-                    final amount = double.tryParse(amountController.text.trim()) ?? 0.0;
-                    if (amount <= 0 || sourceId == targetId) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Please select different accounts and a valid amount.')),
-                      );
-                      return;
-                    }
-
-                    HapticFeedback.heavyImpact();
-
-                    await ref.read(transactionsProvider.notifier).addTransaction(
-                      amount: amount,
-                      timestamp: DateTime.now(),
-                      accountId: sourceId,
-                      categoryId: null,
-                      description: 'Account Transfer',
-                      flowDirection: 'TRANSFER',
-                      transactionType: 'TRANSFER',
-                      baseCurrencyAmount: amount,
-                      exchangeRate: 1.0,
-                      transferTargetAccountId: targetId,
-                    );
-
-                    if (context.mounted) {
-                      Navigator.pop(ctx);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Transfer executed successfully!')),
-                      );
-                    }
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppTheme.wealthGreen,
-                    foregroundColor: Colors.white,
-                    minimumSize: const Size(double.infinity, 50),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                  ),
-                  child: const Text('Execute Transfer', style: TextStyle(fontWeight: FontWeight.w800)),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
+      builder: (ctx) => const FastLogModal(initialFlow: 'TRANSFER'),
     );
   }
 

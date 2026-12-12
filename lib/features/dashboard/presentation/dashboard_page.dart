@@ -46,14 +46,6 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     );
   }
 
-  void _openDetailedEntry() {
-    HapticFeedback.lightImpact();
-    showAppModalSheet<void>(
-      context: context,
-      builder: (ctx) => const AddTransactionModal(),
-    );
-  }
-
   Future<void> _onRefresh() async {
     await ref.read(scheduledPaymentsProvider.notifier).processDuePayments();
     await ref.read(accountsProvider.notifier).loadAccounts();
@@ -1034,7 +1026,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
         const SizedBox(width: 8),
         buildAction(AppIcons.income, 'Income', () => _openFastLog(flow: 'INFLOW')),
         const SizedBox(width: 8),
-        buildAction(AppIcons.transfer, 'Transfer', _openDetailedEntry),
+        buildAction(AppIcons.transfer, 'Transfer', () => _openFastLog(flow: 'TRANSFER')),
         const SizedBox(width: 8),
         buildAction(AppIcons.schedules, 'Schedule', () {
           HapticFeedback.selectionClick();
