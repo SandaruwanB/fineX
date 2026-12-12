@@ -997,6 +997,7 @@ class _FastScheduleModalState extends ConsumerState<FastScheduleModal> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     showModalBottomSheet(
       context: context,
+      useRootNavigator: true,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
       builder: (ctx) => Container(
@@ -1062,6 +1063,7 @@ class _FastScheduleModalState extends ConsumerState<FastScheduleModal> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     showModalBottomSheet(
       context: context,
+      useRootNavigator: true,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
       builder: (ctx) => StatefulBuilder(
@@ -1173,6 +1175,7 @@ class _FastScheduleModalState extends ConsumerState<FastScheduleModal> {
 
     showModalBottomSheet(
       context: context,
+      useRootNavigator: true,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
       enableDrag: true,
@@ -1312,6 +1315,7 @@ class _FastScheduleModalState extends ConsumerState<FastScheduleModal> {
 
     showModalBottomSheet(
       context: context,
+      useRootNavigator: true,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
       enableDrag: true,

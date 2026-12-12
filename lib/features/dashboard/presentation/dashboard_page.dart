@@ -42,6 +42,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     HapticFeedback.lightImpact();
     showModalBottomSheet(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => FastLogModal(initialFlow: flow),
@@ -52,6 +53,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     HapticFeedback.lightImpact();
     showModalBottomSheet(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => const AddTransactionModal(),
@@ -111,6 +113,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
 
     showModalBottomSheet(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => Container(
@@ -217,6 +220,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                       Navigator.pop(ctx);
                       showModalBottomSheet(
                         context: context,
+                        useRootNavigator: true,
                         isScrollControlled: true,
                         backgroundColor: Colors.transparent,
                         builder: (_) => AddTransactionModal(existingTransaction: tx),

@@ -73,6 +73,7 @@ class _FloatingLauncherDockState extends ConsumerState<_FloatingLauncherDock> {
     HapticFeedback.lightImpact();
     showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       barrierColor: Colors.black.withValues(alpha: 0.48),
@@ -84,6 +85,7 @@ class _FloatingLauncherDockState extends ConsumerState<_FloatingLauncherDock> {
     HapticFeedback.mediumImpact();
     showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => const FastLogModal(initialFlow: 'OUTFLOW'),
@@ -94,6 +96,7 @@ class _FloatingLauncherDockState extends ConsumerState<_FloatingLauncherDock> {
     HapticFeedback.heavyImpact();
     showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => const AddTransactionModal(),

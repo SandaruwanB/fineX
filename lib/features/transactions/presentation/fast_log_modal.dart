@@ -684,6 +684,7 @@ class _FastLogModalState extends ConsumerState<FastLogModal> {
 
     showModalBottomSheet(
       context: context,
+      useRootNavigator: true,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
       enableDrag: true,
@@ -823,6 +824,7 @@ class _FastLogModalState extends ConsumerState<FastLogModal> {
 
     showModalBottomSheet(
       context: context,
+      useRootNavigator: true,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
       enableDrag: true,

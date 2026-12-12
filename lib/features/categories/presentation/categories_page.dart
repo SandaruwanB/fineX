@@ -81,6 +81,7 @@ class _CategoriesPageState extends ConsumerState<CategoriesPage> with SingleTick
 
     showModalBottomSheet(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) {
