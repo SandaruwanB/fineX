@@ -2,13 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
+import '../../../core/constants/app_icons.dart';
+import '../../../core/services/preference_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_components.dart';
 import '../../../core/widgets/currency_display.dart';
 import '../../../core/widgets/responsive_layout.dart';
 import '../accounts_provider.dart';
+import '../../categories/categories_provider.dart';
 import '../../transactions/presentation/fast_log_modal.dart';
+import '../../transactions/transaction_model.dart';
+import '../../transactions/transactions_provider.dart';
 
 const _kDarkBg = Color(0xFF0B0D10);
 const _kDarkCard = Color(0xFF14171D);
@@ -25,6 +31,8 @@ class AccountsPage extends ConsumerStatefulWidget {
 }
 
 class _AccountsPageState extends ConsumerState<AccountsPage> {
+  String _selectedFilter = 'ALL'; // 'ALL', 'BANK', 'CASH', 'DEBT'
+
   static const _accountTypes = <(String, String, IconData)>[
     ('checking', 'Checking', Icons.account_balance_rounded),
     ('savings', 'Savings', Icons.savings_rounded),
@@ -44,6 +52,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
 
   Future<void> _onRefresh() async {
     await ref.read(accountsProvider.notifier).loadAccounts();
+    await ref.read(transactionsProvider.notifier).loadTransactions();
   }
 
   void _showTransferModal() {
@@ -86,6 +95,501 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
     }
   }
 
+  // ===========================================================================
+  // INTERACTIVE ACCOUNT DETAIL HUB SHEET
+  // ===========================================================================
+
+  void _showAccountDetailSheet({
+    required Account account,
+    required List<Transaction> allTransactions,
+    required List<AppCategory> categories,
+    required bool isDark,
+  }) {
+    HapticFeedback.selectionClick();
+    final isLiability = account.type == 'credit' || account.type == 'loan';
+    final emerald = isDark ? _kEmeraldDark : _kEmeraldLight;
+    final textPrimary =
+        isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
+    final textMuted =
+        isDark ? const Color(0xFF8B949E) : const Color(0xFF64748B);
+    final secondarySurface = AppModalSheet.secondarySurfaceColor(isDark);
+    final borderColor = AppModalSheet.borderColor(isDark);
+
+    final now = DateTime.now();
+    final accountTxs = allTransactions
+        .where(
+          (tx) =>
+              tx.accountId == account.id ||
+              tx.transferTargetAccountId == account.id,
+        )
+        .toList();
+
+    double monthInflow = 0.0;
+    double monthOutflow = 0.0;
+    for (final tx in accountTxs) {
+      if (tx.timestamp.year == now.year && tx.timestamp.month == now.month) {
+        if (tx.flowDirection == 'INFLOW') {
+          monthInflow += tx.amount;
+        } else if (tx.flowDirection == 'OUTFLOW') {
+          monthOutflow += tx.amount;
+        } else if (tx.flowDirection == 'TRANSFER') {
+          if (tx.transferTargetAccountId == account.id) {
+            monthInflow += tx.amount;
+          } else if (tx.accountId == account.id) {
+            monthOutflow += tx.amount;
+          }
+        }
+      }
+    }
+
+    final recentAccountTxs = accountTxs.take(5).toList();
+
+    showAppModalSheet<void>(
+      context: context,
+      builder: (ctx) => AppModalSheet(
+        maxHeightFactor: 0.84,
+        includeKeyboardInset: false,
+        child: SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Account Header
+              Row(
+                children: [
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Container(
+                        width: 46,
+                        height: 46,
+                        decoration: BoxDecoration(
+                          color: secondarySurface,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: borderColor),
+                        ),
+                        child: Icon(
+                          _iconForType(account.type),
+                          size: 21,
+                          color: textPrimary,
+                        ),
+                      ),
+                      Positioned(
+                        right: -2,
+                        bottom: -2,
+                        child: Container(
+                          width: 12,
+                          height: 12,
+                          decoration: BoxDecoration(
+                            color: account.color,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: AppModalSheet.surfaceColor(isDark),
+                              width: 2,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                account.name,
+                                style: TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -0.3,
+                                  color: textPrimary,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            if (account.isDefault) ...[
+                              const SizedBox(width: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: emerald.withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(5),
+                                ),
+                                child: Text(
+                                  'Default',
+                                  style: TextStyle(
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: emerald,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${_labelForType(account.type)} • ${accountTxs.length} ${accountTxs.length == 1 ? 'transaction' : 'transactions'}',
+                          style: TextStyle(fontSize: 12, color: textMuted),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+
+              // Balance + This Month In/Out Card
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: secondarySurface,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: borderColor),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      isLiability ? 'Outstanding Balance' : 'Available Balance',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: textMuted,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    CurrencyDisplay(
+                      amount: isLiability
+                          ? -account.balance.abs()
+                          : account.balance,
+                      fitScale: true,
+                      style: TextStyle(
+                        fontSize: 26,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.8,
+                        color: isLiability ? AppTheme.dangerRed : textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Container(height: 1, color: borderColor),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${DateFormat('MMM').format(now)} In',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: textMuted,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              CurrencyDisplay(
+                                amount: monthInflow,
+                                fitScale: true,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                  color: emerald,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Container(width: 1, height: 26, color: borderColor),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${DateFormat('MMM').format(now)} Out',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: textMuted,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              CurrencyDisplay(
+                                amount: monthOutflow,
+                                fitScale: true,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                  color: monthOutflow > 0
+                                      ? AppTheme.dangerRed
+                                      : textPrimary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+
+              // 1-Tap Quick Actions Row
+              Row(
+                children: [
+                  Expanded(
+                    child: _buildSheetQuickAction(
+                      icon: Icons.swap_horiz_rounded,
+                      label: 'Transfer',
+                      secondarySurface: secondarySurface,
+                      borderColor: borderColor,
+                      textPrimary: textPrimary,
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        _showTransferModal();
+                      },
+                    ),
+                  ),
+                  if (!account.isDefault) ...[
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _buildSheetQuickAction(
+                        icon: Icons.star_outline_rounded,
+                        label: 'Default',
+                        secondarySurface: secondarySurface,
+                        borderColor: borderColor,
+                        textPrimary: textPrimary,
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          ref
+                              .read(accountsProvider.notifier)
+                              .setDefaultAccount(account.id);
+                          Navigator.pop(ctx);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('"${account.name}" set as default.'),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _buildSheetQuickAction(
+                      icon: Icons.edit_outlined,
+                      label: 'Edit',
+                      secondarySurface: secondarySurface,
+                      borderColor: borderColor,
+                      textPrimary: textPrimary,
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        _showAccountFormSheet(existing: account);
+                      },
+                    ),
+                  ),
+                  if (!account.isSystem) ...[
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _buildSheetQuickAction(
+                        icon: Icons.delete_outline_rounded,
+                        label: 'Remove',
+                        secondarySurface:
+                            AppTheme.dangerRed.withValues(alpha: 0.10),
+                        borderColor: AppTheme.dangerRed.withValues(alpha: 0.35),
+                        textPrimary: AppTheme.dangerRed,
+                        onTap: () {
+                          Navigator.pop(ctx);
+                          _confirmDeleteAccount(context, account);
+                        },
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 18),
+
+              // Recent Activity for this Account
+              Text(
+                'RECENT ACTIVITY',
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.8,
+                  color: textMuted,
+                ),
+              ),
+              const SizedBox(height: 8),
+              if (recentAccountTxs.isEmpty)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 20,
+                  ),
+                  decoration: BoxDecoration(
+                    color: secondarySurface,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: borderColor),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    'No transactions recorded for this account yet.',
+                    style: TextStyle(fontSize: 12.5, color: textMuted),
+                  ),
+                )
+              else
+                Container(
+                  decoration: BoxDecoration(
+                    color: secondarySurface,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: borderColor),
+                  ),
+                  child: Column(
+                    children: List.generate(recentAccountTxs.length, (i) {
+                      final tx = recentAccountTxs[i];
+                      final isLast = i == recentAccountTxs.length - 1;
+                      final isCredit = tx.flowDirection == 'INFLOW';
+                      final isTransfer = tx.flowDirection == 'TRANSFER';
+                      final cat = categories.firstWhere(
+                        (c) => c.id == tx.categoryId,
+                        orElse: () => AppCategory(
+                          id: '',
+                          name: isTransfer ? 'Transfer' : 'General',
+                          icon: isTransfer
+                              ? Icons.swap_horiz_rounded
+                              : Icons.payments_rounded,
+                          spent: 0,
+                          budget: 0,
+                          color: emerald,
+                          categoryType: 'EXPENSE',
+                        ),
+                      );
+
+                      return Column(
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 11,
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(cat.icon, size: 17, color: textMuted),
+                                const SizedBox(width: 11),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        tx.description ?? cat.name,
+                                        style: TextStyle(
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: textPrimary,
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                      Text(
+                                        DateFormat('dd MMM, HH:mm')
+                                            .format(tx.timestamp),
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color: textMuted,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                CurrencyDisplay(
+                                  amount: isCredit
+                                      ? tx.amount
+                                      : (isTransfer ? tx.amount : -tx.amount),
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: isCredit
+                                        ? emerald
+                                        : (isTransfer
+                                            ? textPrimary
+                                            : AppTheme.dangerRed),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (!isLast)
+                            Padding(
+                              padding: const EdgeInsets.only(left: 42, right: 14),
+                              child: Container(height: 1, color: borderColor),
+                            ),
+                        ],
+                      );
+                    }),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSheetQuickAction({
+    required IconData icon,
+    required String label,
+    required Color secondarySurface,
+    required Color borderColor,
+    required Color textPrimary,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(13),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+        decoration: BoxDecoration(
+          color: secondarySurface,
+          borderRadius: BorderRadius.circular(13),
+          border: Border.all(color: borderColor),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 18, color: textPrimary),
+            const SizedBox(height: 4),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: textPrimary,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ===========================================================================
+  // UNIFIED ADD / EDIT ACCOUNT FORM SHEET
+  // ===========================================================================
+
   void _showAccountFormSheet({Account? existing}) {
     HapticFeedback.lightImpact();
     final isEditing = existing != null;
@@ -127,7 +631,6 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Header Row
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
@@ -140,52 +643,23 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
                             color: textPrimary,
                           ),
                         ),
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (isEditing && !existing.isSystem) ...[
-                              InkWell(
-                                onTap: () {
-                                  Navigator.pop(ctx);
-                                  _confirmDeleteAccount(this.context, existing);
-                                },
-                                borderRadius: BorderRadius.circular(10),
-                                child: Container(
-                                  width: 32,
-                                  height: 32,
-                                  decoration: BoxDecoration(
-                                    color: AppTheme.dangerRed
-                                        .withValues(alpha: 0.12),
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  child: const Icon(
-                                    Icons.delete_outline_rounded,
-                                    size: 17,
-                                    color: AppTheme.dangerRed,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                            ],
-                            InkWell(
-                              onTap: () => Navigator.pop(ctx),
+                        InkWell(
+                          onTap: () => Navigator.pop(ctx),
+                          borderRadius: BorderRadius.circular(10),
+                          child: Container(
+                            width: 32,
+                            height: 32,
+                            decoration: BoxDecoration(
+                              color: secondarySurface,
                               borderRadius: BorderRadius.circular(10),
-                              child: Container(
-                                width: 32,
-                                height: 32,
-                                decoration: BoxDecoration(
-                                  color: secondarySurface,
-                                  borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(color: borderColor),
-                                ),
-                                child: Icon(
-                                  Icons.close_rounded,
-                                  size: 17,
-                                  color: textMuted,
-                                ),
-                              ),
+                              border: Border.all(color: borderColor),
                             ),
-                          ],
+                            child: Icon(
+                              Icons.close_rounded,
+                              size: 17,
+                              color: textMuted,
+                            ),
+                          ),
                         ),
                       ],
                     ),
@@ -224,7 +698,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
                     ),
                     const SizedBox(height: 14),
 
-                    // Balance Field (Editable on Create or System Account; Locked on User Edit)
+                    // Balance Field
                     if (!isEditing || existing.isSystem) ...[
                       TextField(
                         controller: balanceController,
@@ -322,7 +796,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
                     ],
                     const SizedBox(height: 16),
 
-                    // Account Type Tactile Pills
+                    // Account Type Pills
                     Text(
                       'ACCOUNT TYPE',
                       style: TextStyle(
@@ -389,7 +863,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
                     ),
                     const SizedBox(height: 16),
 
-                    // Accent Dot Color Picker
+                    // Color Tag Picker
                     Text(
                       'COLOR TAG',
                       style: TextStyle(
@@ -418,7 +892,9 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
                               shape: BoxShape.circle,
                               border: Border.all(
                                 color: isSelected
-                                    ? (isDark ? Colors.white : const Color(0xFF0F172A))
+                                    ? (isDark
+                                        ? Colors.white
+                                        : const Color(0xFF0F172A))
                                     : Colors.transparent,
                                 width: 2.5,
                               ),
@@ -513,7 +989,8 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
                               if (name.isEmpty) {
                                 ScaffoldMessenger.of(this.context).showSnackBar(
                                   const SnackBar(
-                                    content: Text('Please enter an account name.'),
+                                    content:
+                                        Text('Please enter an account name.'),
                                   ),
                                 );
                                 return;
@@ -632,6 +1109,9 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
   @override
   Widget build(BuildContext context) {
     final accounts = ref.watch(accountsProvider);
+    final transactions = ref.watch(transactionsProvider);
+    final categories = ref.watch(categoriesProvider);
+    final isPrivacyEnabled = ref.watch(privacyModeProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final bgColor = isDark ? _kDarkBg : _kLightBg;
@@ -645,22 +1125,57 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
         isDark ? const Color(0xFF8B949E) : const Color(0xFF64748B);
     final emerald = isDark ? _kEmeraldDark : _kEmeraldLight;
 
-    final List<Account> liquidAccounts = [];
-    final List<Account> liabilityAccounts = [];
+    // Totals & per-account transaction counts
+    final Map<String, int> txCountByAccount = {};
+    for (final tx in transactions) {
+      txCountByAccount[tx.accountId] = (txCountByAccount[tx.accountId] ?? 0) + 1;
+      if (tx.transferTargetAccountId != null) {
+        txCountByAccount[tx.transferTargetAccountId!] =
+            (txCountByAccount[tx.transferTargetAccountId!] ?? 0) + 1;
+      }
+    }
+
     double liquidTotal = 0.0;
+    double positiveLiquidTotal = 0.0;
     double liabilityTotal = 0.0;
+    final List<Account> allLiquid = [];
 
     for (final acc in accounts) {
       if (acc.type == 'credit' || acc.type == 'loan') {
-        liabilityAccounts.add(acc);
         liabilityTotal += acc.balance.abs();
       } else {
-        liquidAccounts.add(acc);
+        allLiquid.add(acc);
         liquidTotal += acc.balance;
+        if (acc.balance > 0) {
+          positiveLiquidTotal += acc.balance;
+        }
       }
     }
 
     final totalBalance = liquidTotal - liabilityTotal;
+
+    // Apply filter
+    final filteredAccounts = accounts.where((acc) {
+      switch (_selectedFilter) {
+        case 'BANK':
+          return acc.type == 'checking' || acc.type == 'savings';
+        case 'CASH':
+          return acc.type == 'cash';
+        case 'DEBT':
+          return acc.type == 'credit' || acc.type == 'loan';
+        case 'ALL':
+        default:
+          return true;
+      }
+    }).toList();
+
+    final liquidFiltered = filteredAccounts
+        .where((a) => a.type != 'credit' && a.type != 'loan')
+        .toList();
+    final liabilityFiltered = filteredAccounts
+        .where((a) => a.type == 'credit' || a.type == 'loan')
+        .toList();
+
     final bottomClearance = MediaQuery.viewPaddingOf(context).bottom + 108;
 
     return PopScope(
@@ -693,21 +1208,17 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
           ),
           actions: [
             _buildHeaderIconButton(
-              icon: Icons.swap_horiz_rounded,
-              tooltip: 'Transfer Funds',
+              icon: isPrivacyEnabled
+                  ? AppIcons.privacyHidden
+                  : AppIcons.privacyVisible,
+              tooltip: isPrivacyEnabled ? 'Show Balances' : 'Hide Balances',
               cardColor: cardColor,
               borderColor: borderColor,
               iconColor: textPrimary,
-              onTap: _showTransferModal,
-            ),
-            const SizedBox(width: 8),
-            _buildHeaderIconButton(
-              icon: Icons.add_rounded,
-              tooltip: 'Add Account',
-              cardColor: emerald.withValues(alpha: 0.14),
-              borderColor: emerald.withValues(alpha: 0.55),
-              iconColor: emerald,
-              onTap: () => _showAccountFormSheet(),
+              onTap: () {
+                HapticFeedback.selectionClick();
+                ref.read(privacyModeProvider.notifier).togglePrivacyMode();
+              },
             ),
             const SizedBox(width: 16),
           ],
@@ -723,7 +1234,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
               ),
               padding: EdgeInsets.fromLTRB(20, 8, 20, bottomClearance),
               children: [
-                // Hero Net Worth Summary Card (Matches Dashboard)
+                // Hero Net Worth Card with Live Allocation Bar
                 Container(
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
@@ -743,13 +1254,26 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        'Net Worth',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          color: textMuted,
-                        ),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Net Worth',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: textMuted,
+                            ),
+                          ),
+                          Text(
+                            '${accounts.length} ${accounts.length == 1 ? 'account' : 'accounts'}',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: textMuted,
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 6),
                       CurrencyDisplay(
@@ -762,6 +1286,35 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
                           color: textPrimary,
                         ),
                       ),
+
+                      // Live Portfolio Allocation Bar
+                      if (positiveLiquidTotal > 0 && allLiquid.isNotEmpty) ...[
+                        const SizedBox(height: 14),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(99),
+                          child: SizedBox(
+                            height: 6,
+                            child: Row(
+                              children: allLiquid
+                                  .where((a) => a.balance > 0)
+                                  .map((a) {
+                                final flex = ((a.balance / positiveLiquidTotal) *
+                                        1000)
+                                    .round()
+                                    .clamp(1, 1000);
+                                return Expanded(
+                                  flex: flex,
+                                  child: Container(
+                                    margin: const EdgeInsets.only(right: 2),
+                                    color: a.color,
+                                  ),
+                                );
+                              }).toList(),
+                            ),
+                          ),
+                        ),
+                      ],
+
                       const SizedBox(height: 16),
                       Container(height: 1, color: borderColor),
                       const SizedBox(height: 14),
@@ -826,9 +1379,124 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 22),
+                const SizedBox(height: 12),
 
-                if (accounts.isEmpty)
+                // Thumb-Friendly Primary Actions (Add Account & Transfer)
+                Row(
+                  children: [
+                    Expanded(
+                      child: InkWell(
+                        onTap: () => _showAccountFormSheet(),
+                        borderRadius: BorderRadius.circular(14),
+                        child: Container(
+                          height: 46,
+                          decoration: BoxDecoration(
+                            color: cardColor,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: borderColor),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.add_rounded, size: 18, color: emerald),
+                              const SizedBox(width: 7),
+                              Text(
+                                'Add Account',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: textPrimary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: InkWell(
+                        onTap: _showTransferModal,
+                        borderRadius: BorderRadius.circular(14),
+                        child: Container(
+                          height: 46,
+                          decoration: BoxDecoration(
+                            color: cardColor,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: borderColor),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                Icons.swap_horiz_rounded,
+                                size: 18,
+                                color: textPrimary,
+                              ),
+                              const SizedBox(width: 7),
+                              Text(
+                                'Transfer',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: textPrimary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+
+                // Filter Pills (shown when user has 2+ accounts)
+                if (accounts.length >= 2) ...[
+                  const SizedBox(height: 14),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    physics: const BouncingScrollPhysics(),
+                    child: Row(
+                      children: [
+                        _buildFilterPill(
+                          label: 'All',
+                          value: 'ALL',
+                          isDark: isDark,
+                          cardColor: cardColor,
+                          borderColor: borderColor,
+                          textMuted: textMuted,
+                        ),
+                        _buildFilterPill(
+                          label: 'Bank',
+                          value: 'BANK',
+                          isDark: isDark,
+                          cardColor: cardColor,
+                          borderColor: borderColor,
+                          textMuted: textMuted,
+                        ),
+                        _buildFilterPill(
+                          label: 'Cash',
+                          value: 'CASH',
+                          isDark: isDark,
+                          cardColor: cardColor,
+                          borderColor: borderColor,
+                          textMuted: textMuted,
+                        ),
+                        _buildFilterPill(
+                          label: 'Cards & Debt',
+                          value: 'DEBT',
+                          isDark: isDark,
+                          cardColor: cardColor,
+                          borderColor: borderColor,
+                          textMuted: textMuted,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 18),
+
+                if (filteredAccounts.isEmpty)
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 24,
@@ -859,7 +1527,9 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
                         ),
                         const SizedBox(height: 14),
                         Text(
-                          'No Accounts Yet',
+                          accounts.isEmpty
+                              ? 'No Accounts Yet'
+                              : 'No Matching Accounts',
                           style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
@@ -868,7 +1538,9 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'Tap + above to add your first bank account, wallet, or card.',
+                          accounts.isEmpty
+                              ? 'Tap "Add Account" above to link your first bank account, wallet, or card.'
+                              : 'Try switching to another account category above.',
                           style: TextStyle(fontSize: 12.5, color: textMuted),
                           textAlign: TextAlign.center,
                         ),
@@ -876,15 +1548,19 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
                     ),
                   )
                 else ...[
-                  if (liquidAccounts.isNotEmpty) ...[
+                  if (liquidFiltered.isNotEmpty) ...[
                     _buildSectionHeader(
                       title: 'CASH & BANK',
-                      count: liquidAccounts.length,
+                      count: liquidFiltered.length,
                       textMuted: textMuted,
                     ),
                     const SizedBox(height: 8),
                     _buildAccountsGroupCard(
-                      items: liquidAccounts,
+                      items: liquidFiltered,
+                      referenceTotal: positiveLiquidTotal,
+                      txCountByAccount: txCountByAccount,
+                      allTransactions: transactions,
+                      categories: categories,
                       isDark: isDark,
                       cardColor: cardColor,
                       borderColor: borderColor,
@@ -894,15 +1570,19 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
                     ),
                     const SizedBox(height: 20),
                   ],
-                  if (liabilityAccounts.isNotEmpty) ...[
+                  if (liabilityFiltered.isNotEmpty) ...[
                     _buildSectionHeader(
                       title: 'CREDIT & DEBT',
-                      count: liabilityAccounts.length,
+                      count: liabilityFiltered.length,
                       textMuted: textMuted,
                     ),
                     const SizedBox(height: 8),
                     _buildAccountsGroupCard(
-                      items: liabilityAccounts,
+                      items: liabilityFiltered,
+                      referenceTotal: liabilityTotal,
+                      txCountByAccount: txCountByAccount,
+                      allTransactions: transactions,
+                      categories: categories,
                       isDark: isDark,
                       cardColor: cardColor,
                       borderColor: borderColor,
@@ -941,7 +1621,48 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
             borderRadius: BorderRadius.circular(11),
             border: Border.all(color: borderColor),
           ),
-          child: Icon(icon, size: 19, color: iconColor),
+          child: Icon(icon, size: 18, color: iconColor),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFilterPill({
+    required String label,
+    required String value,
+    required bool isDark,
+    required Color cardColor,
+    required Color borderColor,
+    required Color textMuted,
+  }) {
+    final isSelected = _selectedFilter == value;
+    final activeBg = isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
+    final activeFg = isDark ? const Color(0xFF0B0D10) : Colors.white;
+
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: () {
+          HapticFeedback.selectionClick();
+          setState(() => _selectedFilter = value);
+        },
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 140),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          decoration: BoxDecoration(
+            color: isSelected ? activeBg : cardColor,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: isSelected ? activeBg : borderColor),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+              color: isSelected ? activeFg : textMuted,
+            ),
+          ),
         ),
       ),
     );
@@ -981,6 +1702,10 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
 
   Widget _buildAccountsGroupCard({
     required List<Account> items,
+    required double referenceTotal,
+    required Map<String, int> txCountByAccount,
+    required List<Transaction> allTransactions,
+    required List<AppCategory> categories,
     required bool isDark,
     required Color cardColor,
     required Color borderColor,
@@ -1011,13 +1736,25 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
             final isLast = index == items.length - 1;
             final isLiability =
                 account.type == 'credit' || account.type == 'loan';
+            final txCount = txCountByAccount[account.id] ?? 0;
+            final double shareRatio = referenceTotal > 0
+                ? ((isLiability ? account.balance.abs() : account.balance) /
+                        referenceTotal)
+                    .clamp(0.0, 1.0)
+                : 0.0;
+            final sharePct = (shareRatio * 100).round();
 
             return Column(
               children: [
                 Material(
                   color: Colors.transparent,
                   child: InkWell(
-                    onTap: () => _showAccountFormSheet(existing: account),
+                    onTap: () => _showAccountDetailSheet(
+                      account: account,
+                      allTransactions: allTransactions,
+                      categories: categories,
+                      isDark: isDark,
+                    ),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 16,
@@ -1025,7 +1762,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
                       ),
                       child: Row(
                         children: [
-                          // Monochrome Icon Box with Subtle Color Indicator Dot
+                          // Monochrome Icon Box with Subtle Color Tag Dot
                           Stack(
                             clipBehavior: Clip.none,
                             children: [
@@ -1065,7 +1802,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
                           ),
                           const SizedBox(width: 13),
 
-                          // Name & Type
+                          // Account Name, Meta & Subtle Allocation Bar
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1111,18 +1848,36 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  _labelForType(account.type),
+                                  '${_labelForType(account.type)} • $txCount ${txCount == 1 ? 'txn' : 'txns'}${sharePct > 0 ? ' • $sharePct%' : ''}',
                                   style: TextStyle(
                                     fontSize: 11.5,
                                     color: textMuted,
                                   ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
+                                if (shareRatio > 0) ...[
+                                  const SizedBox(height: 6),
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(99),
+                                    child: LinearProgressIndicator(
+                                      value: shareRatio,
+                                      minHeight: 3,
+                                      backgroundColor: isDark
+                                          ? Colors.white.withValues(alpha: 0.06)
+                                          : const Color(0xFFE2E8F0),
+                                      valueColor: AlwaysStoppedAnimation<Color>(
+                                        account.color,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ],
                             ),
                           ),
-                          const SizedBox(width: 10),
+                          const SizedBox(width: 12),
 
-                          // Balance Value
+                          // Balance + Chevron
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
@@ -1147,6 +1902,12 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
                                 ),
                               ),
                             ],
+                          ),
+                          const SizedBox(width: 4),
+                          Icon(
+                            Icons.chevron_right_rounded,
+                            size: 18,
+                            color: textMuted.withValues(alpha: 0.6),
                           ),
                         ],
                       ),
