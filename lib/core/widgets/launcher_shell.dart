@@ -290,7 +290,13 @@ class _AppLauncherSheetState extends ConsumerState<_AppLauncherSheet>
     final textMuted = isDark ? const Color(0xFF8B949E) : const Color(0xFF64748B);
     final dividerColor = isDark
         ? Colors.white.withValues(alpha: 0.08)
-        : Colors.black.withValues(alpha: 0.06);
+        : const Color(0xFFE2E8F0);
+    final sheetBg = isDark
+        ? _kSheetDark.withValues(alpha: 0.90)
+        : const Color(0xFFF4F6F9).withValues(alpha: 0.97);
+    final sheetTopBorder = isDark
+        ? Colors.white.withValues(alpha: 0.14)
+        : const Color(0xFFCBD5E1);
 
     final modules = <_LauncherModule>[
       _LauncherModule(
@@ -343,15 +349,11 @@ class _AppLauncherSheetState extends ConsumerState<_AppLauncherSheet>
         filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
         child: Container(
           decoration: BoxDecoration(
-            color: isDark
-                ? _kSheetDark.withValues(alpha: 0.90)
-                : Colors.white.withValues(alpha: 0.94),
+            color: sheetBg,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
             border: Border(
               top: BorderSide(
-                color: isDark
-                    ? Colors.white.withValues(alpha: 0.14)
-                    : Colors.black.withValues(alpha: 0.08),
+                color: sheetTopBorder,
                 width: 1,
               ),
             ),
@@ -367,7 +369,7 @@ class _AppLauncherSheetState extends ConsumerState<_AppLauncherSheet>
                 decoration: BoxDecoration(
                   color: isDark
                       ? Colors.white.withValues(alpha: 0.18)
-                      : Colors.black.withValues(alpha: 0.14),
+                      : const Color(0xFF94A3B8).withValues(alpha: 0.55),
                   borderRadius: BorderRadius.circular(99),
                 ),
               ),
@@ -405,16 +407,28 @@ class _AppLauncherSheetState extends ConsumerState<_AppLauncherSheet>
                       HapticFeedback.selectionClick();
                       ref.read(themeProvider.notifier).toggleTheme();
                     },
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(11),
                     child: Container(
                       width: 36,
                       height: 36,
                       decoration: BoxDecoration(
                         color: isDark
                             ? Colors.white.withValues(alpha: 0.06)
-                            : Colors.black.withValues(alpha: 0.04),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: dividerColor, width: 1),
+                            : Colors.white,
+                        borderRadius: BorderRadius.circular(11),
+                        border: Border.all(
+                          color: isDark ? dividerColor : const Color(0xFFDCE3EC),
+                          width: 1,
+                        ),
+                        boxShadow: isDark
+                            ? null
+                            : [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.05),
+                                  blurRadius: 6,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
                       ),
                       child: Icon(
                         isDark ? AppIcons.lightMode : AppIcons.darkMode,
@@ -499,27 +513,30 @@ class _LauncherModuleTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isActive = module.isActive;
-    // Uniform monochrome icon color for a clean, executive look; emerald only for active module
+    // Uniform monochrome icon color; deeper emerald in light mode for crisp contrast
+    final activeAccent = isDark ? _kEmerald : const Color(0xFF059669);
     final commonIconColor = isDark
         ? const Color(0xFFE2E8F0)
-        : const Color(0xFF1E293B);
+        : const Color(0xFF0F172A);
     final tileBg = isActive
-        ? _kEmerald.withValues(alpha: isDark ? 0.14 : 0.10)
+        ? (isDark
+            ? _kEmerald.withValues(alpha: 0.14)
+            : const Color(0xFFECFDF5))
         : (isDark
             ? Colors.white.withValues(alpha: 0.045)
-            : const Color(0xFFF8FAFC));
+            : Colors.white);
     final tileBorder = isActive
-        ? _kEmerald.withValues(alpha: 0.60)
+        ? activeAccent.withValues(alpha: isDark ? 0.60 : 0.75)
         : (isDark
             ? Colors.white.withValues(alpha: 0.09)
-            : Colors.black.withValues(alpha: 0.07));
+            : const Color(0xFFDCE3EC));
 
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: module.onTap,
         borderRadius: BorderRadius.circular(18),
-        splashColor: (isActive ? _kEmerald : commonIconColor).withValues(alpha: 0.08),
+        splashColor: (isActive ? activeAccent : commonIconColor).withValues(alpha: 0.08),
         highlightColor: Colors.transparent,
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -531,22 +548,33 @@ class _LauncherModuleTile extends StatelessWidget {
               decoration: BoxDecoration(
                 color: tileBg,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: tileBorder, width: isActive ? 1.3 : 1.0),
-                gradient: isActive
+                border: Border.all(color: tileBorder, width: isActive ? 1.4 : 1.0),
+                gradient: isActive || !isDark
                     ? null
                     : LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
                         colors: [
-                          Colors.white.withValues(alpha: isDark ? 0.05 : 0.8),
+                          Colors.white.withValues(alpha: 0.05),
                           Colors.transparent,
                         ],
                       ),
+                boxShadow: isDark
+                    ? null
+                    : [
+                        BoxShadow(
+                          color: isActive
+                              ? activeAccent.withValues(alpha: 0.14)
+                              : Colors.black.withValues(alpha: 0.055),
+                          blurRadius: 10,
+                          offset: const Offset(0, 3),
+                        ),
+                      ],
               ),
               child: Icon(
                 module.icon,
                 size: 24,
-                color: isActive ? _kEmerald : commonIconColor,
+                color: isActive ? activeAccent : commonIconColor,
               ),
             ),
             const SizedBox(height: 8),
@@ -557,9 +585,9 @@ class _LauncherModuleTile extends StatelessWidget {
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 12,
-                fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
+                fontWeight: isActive ? FontWeight.w700 : FontWeight.w600,
                 letterSpacing: -0.1,
-                color: isActive ? _kEmerald : textPrimary,
+                color: isActive ? activeAccent : textPrimary,
               ),
             ),
           ],
