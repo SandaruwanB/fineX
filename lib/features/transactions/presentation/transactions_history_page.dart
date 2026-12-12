@@ -25,14 +25,6 @@ const _kLightCard = Color(0xFFFFFFFF);
 const _kEmeraldDark = Color(0xFF10B981);
 const _kEmeraldLight = Color(0xFF059669);
 
-enum HistoryTimeHorizon {
-  pastYear,
-  thisYear,
-  thisMonth,
-  allTime,
-  custom,
-}
-
 class TransactionsHistoryPage extends ConsumerStatefulWidget {
   const TransactionsHistoryPage({super.key});
 
@@ -43,19 +35,53 @@ class TransactionsHistoryPage extends ConsumerStatefulWidget {
 
 class _TransactionsHistoryPageState
     extends ConsumerState<TransactionsHistoryPage> {
-  HistoryTimeHorizon _selectedHorizon = HistoryTimeHorizon.pastYear;
-  DateTimeRange? _customDateRange;
   String _selectedFlow = 'ALL'; // 'ALL', 'INFLOW', 'OUTFLOW', 'TRANSFER'
   String? _selectedAccountId; // null = All accounts
-  String? _selectedDateKey; // null = All days, or 'yyyy-MM-dd'
   String _searchQuery = '';
-  final TextEditingController _searchController = TextEditingController();
   bool _isSearchExpanded = false;
+  int _currentDayIndex = 0; // 0 = Today (default)
+
+  final TextEditingController _searchController = TextEditingController();
+  final PageController _dayPageController = PageController(initialPage: 0);
+  final ScrollController _dayStripScrollController = ScrollController();
 
   @override
   void dispose() {
     _searchController.dispose();
+    _dayPageController.dispose();
+    _dayStripScrollController.dispose();
     super.dispose();
+  }
+
+  void _scrollStripToIndex(int index) {
+    if (!_dayStripScrollController.hasClients) return;
+    const itemExtent = 64.0; // 56px pill + 8px gap
+    final viewportWidth = _dayStripScrollController.position.viewportDimension;
+    final targetOffset =
+        (index * itemExtent) - (viewportWidth / 2) + (itemExtent / 2);
+    final clamped = targetOffset.clamp(
+      0.0,
+      _dayStripScrollController.position.maxScrollExtent,
+    );
+    _dayStripScrollController.animateTo(
+      clamped,
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  void _selectDay(int index) {
+    if (_currentDayIndex == index) return;
+    HapticFeedback.selectionClick();
+    setState(() => _currentDayIndex = index);
+    if (_dayPageController.hasClients) {
+      _dayPageController.animateToPage(
+        index,
+        duration: const Duration(milliseconds: 240),
+        curve: Curves.easeOutCubic,
+      );
+    }
+    _scrollStripToIndex(index);
   }
 
   Future<void> _onRefresh() async {
@@ -87,7 +113,6 @@ class _TransactionsHistoryPageState
       'Generated on: ${DateTime.now().toIso8601String().substring(0, 19).replaceAll('T', ' ')}',
     );
     buffer.writeln('Currency: $baseCurrency');
-    buffer.writeln('Filter Horizon: ${_getHorizonTitle(_selectedHorizon)}');
     buffer.writeln('Flow Type: $_selectedFlow');
     buffer.writeln('----------------------------------------------------');
     buffer.writeln('Date,Time,Type,Description,Category,Account,Amount,Flow');
@@ -146,153 +171,6 @@ class _TransactionsHistoryPageState
         );
       }
     }
-  }
-
-  String _getHorizonTitle(HistoryTimeHorizon horizon) {
-    final now = DateTime.now();
-    switch (horizon) {
-      case HistoryTimeHorizon.pastYear:
-        return 'Past 1 Year';
-      case HistoryTimeHorizon.thisYear:
-        return 'Year ${now.year}';
-      case HistoryTimeHorizon.thisMonth:
-        return DateFormat('MMMM').format(now);
-      case HistoryTimeHorizon.allTime:
-        return 'All Time';
-      case HistoryTimeHorizon.custom:
-        if (_customDateRange != null) {
-          final s = DateFormat('dd MMM').format(_customDateRange!.start);
-          final e = DateFormat('dd MMM').format(_customDateRange!.end);
-          return '$s - $e';
-        }
-        return 'Custom Range';
-    }
-  }
-
-  void _showHorizonPicker(bool isDark) {
-    HapticFeedback.selectionClick();
-    final now = DateTime.now();
-    final emerald = isDark ? _kEmeraldDark : _kEmeraldLight;
-    final textPrimary =
-        isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
-    final textMuted =
-        isDark ? const Color(0xFF8B949E) : const Color(0xFF64748B);
-
-    final options = <(HistoryTimeHorizon, String, String)>[
-      (HistoryTimeHorizon.thisMonth, 'This Month', DateFormat('MMMM yyyy').format(now)),
-      (HistoryTimeHorizon.pastYear, 'Past 1 Year', 'Last 365 days'),
-      (HistoryTimeHorizon.thisYear, 'Year ${now.year}', 'Jan 1 – Dec 31'),
-      (HistoryTimeHorizon.allTime, 'All Time', 'Complete ledger history'),
-      (HistoryTimeHorizon.custom, 'Custom Date Range', 'Pick start and end dates'),
-    ];
-
-    showAppModalSheet<void>(
-      context: context,
-      builder: (ctx) => AppModalSheet(
-        includeKeyboardInset: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Time Period',
-              style: TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.3,
-                color: textPrimary,
-              ),
-            ),
-            const SizedBox(height: 12),
-            ...options.map((opt) {
-              final isSelected = _selectedHorizon == opt.$1;
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(14),
-                    onTap: () async {
-                      HapticFeedback.selectionClick();
-                      Navigator.pop(ctx);
-                      if (opt.$1 == HistoryTimeHorizon.custom) {
-                        final picked = await showDateRangePicker(
-                          context: context,
-                          firstDate: DateTime(2015),
-                          lastDate: DateTime.now().add(const Duration(days: 365)),
-                          initialDateRange: _customDateRange ??
-                              DateTimeRange(
-                                start: DateTime.now()
-                                    .subtract(const Duration(days: 30)),
-                                end: DateTime.now(),
-                              ),
-                        );
-                        if (picked != null && mounted) {
-                          setState(() {
-                            _customDateRange = picked;
-                            _selectedHorizon = HistoryTimeHorizon.custom;
-                          });
-                        }
-                      } else {
-                        setState(() => _selectedHorizon = opt.$1);
-                      }
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 12,
-                      ),
-                      decoration: BoxDecoration(
-                        color: isSelected
-                            ? AppModalSheet.secondarySurfaceColor(isDark)
-                            : Colors.transparent,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: isSelected
-                              ? emerald.withValues(alpha: 0.6)
-                              : AppModalSheet.borderColor(isDark),
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  opt.$2,
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: isSelected
-                                        ? FontWeight.w700
-                                        : FontWeight.w600,
-                                    color: textPrimary,
-                                  ),
-                                ),
-                                const SizedBox(height: 1),
-                                Text(
-                                  opt.$3,
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    color: textMuted,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          if (isSelected)
-                            Icon(Icons.check_rounded, size: 19, color: emerald),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            }),
-          ],
-        ),
-      ),
-    );
   }
 
   void _showAccountFilterSheet(List<Account> accounts, bool isDark) {
@@ -522,7 +400,9 @@ class _TransactionsHistoryPageState
                   ),
                   const SizedBox(width: 10),
                   CurrencyDisplay(
-                    amount: isCredit ? tx.amount : (isTransfer ? tx.amount : -tx.amount),
+                    amount: isCredit
+                        ? tx.amount
+                        : (isTransfer ? tx.amount : -tx.amount),
                     style: TextStyle(
                       fontWeight: FontWeight.w800,
                       fontSize: 17,
@@ -536,7 +416,9 @@ class _TransactionsHistoryPageState
               const SizedBox(height: 12),
               _buildDetailRow(
                 'Reference',
-                tx.id.substring(0, tx.id.length > 8 ? 8 : tx.id.length).toUpperCase(),
+                tx.id
+                    .substring(0, tx.id.length > 8 ? 8 : tx.id.length)
+                    .toUpperCase(),
                 textPrimary,
                 textMuted,
               ),
@@ -555,9 +437,19 @@ class _TransactionsHistoryPageState
                 textMuted,
               ),
               if (targetAcc != null)
-                _buildDetailRow('To Account', targetAcc.name, textPrimary, textMuted),
+                _buildDetailRow(
+                  'To Account',
+                  targetAcc.name,
+                  textPrimary,
+                  textMuted,
+                ),
               if (tx.isTaxDeductible)
-                _buildDetailRow('Tax Status', 'Tax Deductible', emerald, textMuted),
+                _buildDetailRow(
+                  'Tax Status',
+                  'Tax Deductible',
+                  emerald,
+                  textMuted,
+                ),
               if (tx.splits.isNotEmpty) ...[
                 const SizedBox(height: 14),
                 Text(
@@ -730,70 +622,16 @@ class _TransactionsHistoryPageState
     final emerald = isDark ? _kEmeraldDark : _kEmeraldLight;
 
     final now = DateTime.now();
+    final todayDay = DateTime(now.year, now.month, now.day);
 
-    // 1. Time + Account scoped transactions
-    final List<Transaction> scopedTxs = transactions.where((tx) {
+    // 1. Account + Flow + Search filtered transactions
+    final List<Transaction> filteredTxs = transactions.where((tx) {
       if (_selectedAccountId != null &&
           tx.accountId != _selectedAccountId &&
           tx.transferTargetAccountId != _selectedAccountId) {
         return false;
       }
 
-      switch (_selectedHorizon) {
-        case HistoryTimeHorizon.pastYear:
-          final oneYearAgo = now.subtract(const Duration(days: 365));
-          return tx.timestamp.isAfter(oneYearAgo);
-        case HistoryTimeHorizon.thisYear:
-          return tx.timestamp.year == now.year;
-        case HistoryTimeHorizon.thisMonth:
-          return tx.timestamp.year == now.year &&
-              tx.timestamp.month == now.month;
-        case HistoryTimeHorizon.allTime:
-          return true;
-        case HistoryTimeHorizon.custom:
-          if (_customDateRange != null) {
-            final start = DateTime(
-              _customDateRange!.start.year,
-              _customDateRange!.start.month,
-              _customDateRange!.start.day,
-            );
-            final end = DateTime(
-              _customDateRange!.end.year,
-              _customDateRange!.end.month,
-              _customDateRange!.end.day,
-              23,
-              59,
-              59,
-            );
-            return tx.timestamp.isAfter(start.subtract(const Duration(seconds: 1))) &&
-                tx.timestamp.isBefore(end.add(const Duration(seconds: 1)));
-          }
-          return true;
-      }
-    }).toList();
-
-    // Summary metrics for the scoped period
-    double periodCredits = 0.0;
-    double periodDebits = 0.0;
-    int inflowCount = 0;
-    int outflowCount = 0;
-    int transferCount = 0;
-
-    for (final tx in scopedTxs) {
-      if (tx.flowDirection == 'INFLOW') {
-        periodCredits += tx.amount;
-        inflowCount++;
-      } else if (tx.flowDirection == 'OUTFLOW') {
-        periodDebits += tx.amount;
-        outflowCount++;
-      } else if (tx.flowDirection == 'TRANSFER') {
-        transferCount++;
-      }
-    }
-    final double netPeriodFlow = periodCredits - periodDebits;
-
-    // 2. Flow + Search filtered transactions
-    final List<Transaction> displayedTxs = scopedTxs.where((tx) {
       if (_selectedFlow != 'ALL' && tx.flowDirection != _selectedFlow) {
         return false;
       }
@@ -837,58 +675,26 @@ class _TransactionsHistoryPageState
       return true;
     }).toList();
 
-    // 3. Group by calendar day
+    // 2. Group filtered transactions by calendar day
     final Map<String, List<Transaction>> groupedTxs = {};
-    for (final tx in displayedTxs) {
+    for (final tx in filteredTxs) {
       final dateKey = DateFormat('yyyy-MM-dd').format(tx.timestamp);
       groupedTxs.putIfAbsent(dateKey, () => []).add(tx);
     }
 
-    final sortedDateKeys = groupedTxs.keys.toList()
-      ..sort((a, b) => b.compareTo(a));
-
-    // Build horizontal day-by-day strip (Today going right day-by-day + any older tx days)
-    final todayDay = DateTime(now.year, now.month, now.day);
-    final Set<String> stripKeySet = {};
-    if (_selectedHorizon == HistoryTimeHorizon.custom && _customDateRange != null) {
-      final endDay = DateTime(
-        _customDateRange!.end.year,
-        _customDateRange!.end.month,
-        _customDateRange!.end.day,
+    // 3. Build continuous day-by-day timeline starting from Today (index 0)
+    // Covers last 60 days continuously + any older days that have transactions
+    final Set<String> dayKeySet = {};
+    for (int i = 0; i < 60; i++) {
+      dayKeySet.add(
+        DateFormat('yyyy-MM-dd').format(todayDay.subtract(Duration(days: i))),
       );
-      final startDay = DateTime(
-        _customDateRange!.start.year,
-        _customDateRange!.start.month,
-        _customDateRange!.start.day,
-      );
-      final totalDays = endDay.difference(startDay).inDays.clamp(0, 60);
-      for (int i = 0; i <= totalDays; i++) {
-        stripKeySet.add(
-          DateFormat('yyyy-MM-dd').format(endDay.subtract(Duration(days: i))),
-        );
-      }
-    } else {
-      final int recentDays = _selectedHorizon == HistoryTimeHorizon.thisMonth
-          ? now.day
-          : 30;
-      for (int i = 0; i < recentDays; i++) {
-        stripKeySet.add(
-          DateFormat('yyyy-MM-dd').format(todayDay.subtract(Duration(days: i))),
-        );
-      }
     }
-    stripKeySet.addAll(sortedDateKeys);
-    final List<String> dayStripKeys = stripKeySet.toList()
+    dayKeySet.addAll(groupedTxs.keys);
+    final List<String> dayKeys = dayKeySet.toList()
       ..sort((a, b) => b.compareTo(a));
 
-    final String? effectiveDateKey =
-        (_selectedDateKey != null && dayStripKeys.contains(_selectedDateKey))
-            ? _selectedDateKey
-            : null;
-
-    final List<String> visibleDateKeys = effectiveDateKey != null
-        ? (groupedTxs.containsKey(effectiveDateKey) ? [effectiveDateKey] : [])
-        : sortedDateKeys;
+    final safeDayIndex = _currentDayIndex.clamp(0, dayKeys.length - 1);
 
     final selectedAccountName = _selectedAccountId == null
         ? 'All Accounts'
@@ -936,8 +742,35 @@ class _TransactionsHistoryPageState
             ),
           ),
           actions: [
+            if (safeDayIndex != 0) ...[
+              InkWell(
+                onTap: () => _selectDay(0),
+                borderRadius: BorderRadius.circular(10),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 7,
+                  ),
+                  decoration: BoxDecoration(
+                    color: emerald.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    'Today',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: emerald,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+            ],
             _buildHeaderIconButton(
-              icon: _isSearchExpanded ? Icons.close_rounded : Icons.search_rounded,
+              icon: _isSearchExpanded
+                  ? Icons.close_rounded
+                  : Icons.search_rounded,
               tooltip: 'Search Transactions',
               isDark: isDark,
               cardColor: cardColor,
@@ -963,7 +796,7 @@ class _TransactionsHistoryPageState
               borderColor: borderColor,
               iconColor: textPrimary,
               onTap: () => _exportLedger(
-                displayedTxs,
+                filteredTxs,
                 categories,
                 accounts,
                 baseCurrency,
@@ -973,518 +806,572 @@ class _TransactionsHistoryPageState
           ],
         ),
         body: ResponsiveCenter(
-          child: RefreshIndicator(
-            onRefresh: _onRefresh,
-            color: emerald,
-            backgroundColor: cardColor,
-            child: CustomScrollView(
-              physics: const AlwaysScrollableScrollPhysics(
-                parent: BouncingScrollPhysics(),
-              ),
-              slivers: [
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-                  sliver: SliverToBoxAdapter(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Expandable Search Bar
-                        if (_isSearchExpanded) ...[
-                          Container(
-                            margin: const EdgeInsets.only(bottom: 14),
-                            decoration: BoxDecoration(
-                              color: cardColor,
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(color: borderColor),
-                            ),
-                            child: TextField(
-                              controller: _searchController,
-                              autofocus: true,
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                                color: textPrimary,
-                              ),
-                              decoration: InputDecoration(
-                                hintText: 'Search note, category, account, or amount...',
-                                hintStyle: TextStyle(
-                                  fontSize: 13,
-                                  color: textMuted,
-                                ),
-                                prefixIcon: Icon(
-                                  Icons.search_rounded,
-                                  size: 19,
-                                  color: textMuted,
-                                ),
-                                suffixIcon: _searchQuery.isNotEmpty
-                                    ? IconButton(
-                                        icon: Icon(
-                                          Icons.close_rounded,
-                                          size: 18,
-                                          color: textMuted,
-                                        ),
-                                        onPressed: () {
-                                          _searchController.clear();
-                                          setState(() => _searchQuery = '');
-                                        },
-                                      )
-                                    : null,
-                                border: InputBorder.none,
-                                contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 12,
-                                ),
-                              ),
-                              onChanged: (val) =>
-                                  setState(() => _searchQuery = val.trim()),
-                            ),
-                          ),
-                        ],
-
-                        // Period Summary Card (matches Dashboard Hero Card)
-                        _buildSummaryCard(
-                          netPeriodFlow: netPeriodFlow,
-                          periodCredits: periodCredits,
-                          periodDebits: periodDebits,
-                          isDark: isDark,
-                          cardColor: cardColor,
-                          borderColor: borderColor,
-                          textPrimary: textPrimary,
-                          textMuted: textMuted,
-                          emerald: emerald,
-                        ),
-                        const SizedBox(height: 14),
-
-                        // Flow & Account Filter Strip
-                        SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          physics: const BouncingScrollPhysics(),
-                          child: Row(
-                            children: [
-                              _buildFilterPill(
-                                label: 'All (${scopedTxs.length})',
-                                isSelected: _selectedFlow == 'ALL',
-                                isDark: isDark,
-                                cardColor: cardColor,
-                                borderColor: borderColor,
-                                textPrimary: textPrimary,
-                                textMuted: textMuted,
-                                onTap: () => setState(() => _selectedFlow = 'ALL'),
-                              ),
-                              _buildFilterPill(
-                                label: 'Income ($inflowCount)',
-                                isSelected: _selectedFlow == 'INFLOW',
-                                isDark: isDark,
-                                cardColor: cardColor,
-                                borderColor: borderColor,
-                                textPrimary: textPrimary,
-                                textMuted: textMuted,
-                                onTap: () => setState(() => _selectedFlow = 'INFLOW'),
-                              ),
-                              _buildFilterPill(
-                                label: 'Expenses ($outflowCount)',
-                                isSelected: _selectedFlow == 'OUTFLOW',
-                                isDark: isDark,
-                                cardColor: cardColor,
-                                borderColor: borderColor,
-                                textPrimary: textPrimary,
-                                textMuted: textMuted,
-                                onTap: () => setState(() => _selectedFlow = 'OUTFLOW'),
-                              ),
-                              _buildFilterPill(
-                                label: 'Transfers ($transferCount)',
-                                isSelected: _selectedFlow == 'TRANSFER',
-                                isDark: isDark,
-                                cardColor: cardColor,
-                                borderColor: borderColor,
-                                textPrimary: textPrimary,
-                                textMuted: textMuted,
-                                onTap: () => setState(() => _selectedFlow = 'TRANSFER'),
-                              ),
-                              if (accounts.length >= 2)
-                                Padding(
-                                  padding: const EdgeInsets.only(right: 8),
-                                  child: InkWell(
-                                    borderRadius: BorderRadius.circular(11),
-                                    onTap: () =>
-                                        _showAccountFilterSheet(accounts, isDark),
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 12,
-                                        vertical: 8,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: _selectedAccountId != null
-                                            ? emerald.withValues(alpha: 0.14)
-                                            : cardColor,
-                                        borderRadius: BorderRadius.circular(11),
-                                        border: Border.all(
-                                          color: _selectedAccountId != null
-                                              ? emerald.withValues(alpha: 0.6)
-                                              : borderColor,
-                                        ),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Text(
-                                            selectedAccountName,
-                                            style: TextStyle(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w700,
-                                              color: _selectedAccountId != null
-                                                  ? emerald
-                                                  : textPrimary,
-                                            ),
-                                          ),
-                                          const SizedBox(width: 4),
-                                          Icon(
-                                            Icons.keyboard_arrow_down_rounded,
-                                            size: 15,
-                                            color: _selectedAccountId != null
-                                                ? emerald
-                                                : textMuted,
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-
-                        // Horizontal Day-by-Day Scroll Strip
-                        _buildDayStrip(
-                          dayStripKeys: dayStripKeys,
-                          groupedTxs: groupedTxs,
-                          effectiveDateKey: effectiveDateKey,
-                          totalCount: displayedTxs.length,
-                          todayDay: todayDay,
-                          isDark: isDark,
-                          cardColor: cardColor,
-                          borderColor: borderColor,
-                          textPrimary: textPrimary,
-                          textMuted: textMuted,
-                          emerald: emerald,
-                        ),
-                        const SizedBox(height: 18),
-                      ],
-                    ),
-                  ),
-                ),
-
-                // Empty State OR Grouped Date Cards
-                if (visibleDateKeys.isEmpty)
-                  SliverPadding(
-                    padding: EdgeInsets.fromLTRB(20, 16, 20, bottomClearance),
-                    sliver: SliverToBoxAdapter(
-                      child: Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 24,
-                          vertical: 36,
-                        ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Compact Top Controls (Search + Flow Filters + Day Strip)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (_isSearchExpanded) ...[
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 10),
                         decoration: BoxDecoration(
                           color: cardColor,
-                          borderRadius: BorderRadius.circular(20),
+                          borderRadius: BorderRadius.circular(14),
                           border: Border.all(color: borderColor),
                         ),
-                        child: Column(
-                          children: [
-                            Container(
-                              width: 48,
-                              height: 48,
-                              decoration: BoxDecoration(
-                                color: isDark
-                                    ? Colors.white.withValues(alpha: 0.05)
-                                    : const Color(0xFFF1F5F9),
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(color: borderColor),
-                              ),
-                              child: Icon(
-                                Icons.receipt_long_rounded,
-                                size: 22,
-                                color: textMuted,
-                              ),
+                        child: TextField(
+                          controller: _searchController,
+                          autofocus: true,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: textPrimary,
+                          ),
+                          decoration: InputDecoration(
+                            hintText: 'Search note, category, account, or amount...',
+                            hintStyle: TextStyle(
+                              fontSize: 13,
+                              color: textMuted,
                             ),
-                            const SizedBox(height: 14),
-                            Text(
-                              effectiveDateKey != null
-                                  ? 'No Activity on ${DateFormat('EEE, dd MMM').format(DateTime.parse(effectiveDateKey))}'
-                                  : 'No Transactions Found',
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
-                                color: textPrimary,
-                              ),
-                              textAlign: TextAlign.center,
+                            prefixIcon: Icon(
+                              Icons.search_rounded,
+                              size: 19,
+                              color: textMuted,
                             ),
-                            const SizedBox(height: 4),
-                            Text(
-                              _searchQuery.isNotEmpty
-                                  ? 'No entries match "$_searchQuery".'
-                                  : (effectiveDateKey != null
-                                      ? 'Scroll right to check other days or view all.'
-                                      : 'No transactions recorded for the selected filters.'),
-                              style: TextStyle(fontSize: 12.5, color: textMuted),
-                              textAlign: TextAlign.center,
-                            ),
-                            if (effectiveDateKey != null) ...[
-                              const SizedBox(height: 14),
-                              InkWell(
-                                onTap: () {
-                                  HapticFeedback.selectionClick();
-                                  setState(() => _selectedDateKey = null);
-                                },
-                                borderRadius: BorderRadius.circular(10),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 14,
-                                    vertical: 8,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: emerald.withValues(alpha: 0.14),
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  child: Text(
-                                    'Show All Days',
-                                    style: TextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w700,
-                                      color: emerald,
+                            suffixIcon: _searchQuery.isNotEmpty
+                                ? IconButton(
+                                    icon: Icon(
+                                      Icons.close_rounded,
+                                      size: 18,
+                                      color: textMuted,
                                     ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ],
+                                    onPressed: () {
+                                      _searchController.clear();
+                                      setState(() => _searchQuery = '');
+                                    },
+                                  )
+                                : null,
+                            border: InputBorder.none,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 11,
+                            ),
+                          ),
+                          onChanged: (val) =>
+                              setState(() => _searchQuery = val.trim()),
                         ),
                       ),
-                    ),
-                  )
-                else
-                  SliverPadding(
-                    padding: EdgeInsets.fromLTRB(20, 0, 20, bottomClearance),
-                    sliver: SliverList.builder(
-                      itemCount: visibleDateKeys.length,
-                      itemBuilder: (context, dateIndex) {
-                        final dateKey = visibleDateKeys[dateIndex];
-                        final txsOnDate = groupedTxs[dateKey]!;
-                        final parsedDate = DateTime.parse(dateKey);
+                    ],
 
-                        String dateHeader;
-                        final todayDate = DateTime(now.year, now.month, now.day);
-                        final txDate = DateTime(
-                          parsedDate.year,
-                          parsedDate.month,
-                          parsedDate.day,
-                        );
-                        final diffDays = todayDate.difference(txDate).inDays;
-
-                        if (diffDays == 0) {
-                          dateHeader = 'Today';
-                        } else if (diffDays == 1) {
-                          dateHeader = 'Yesterday';
-                        } else if (parsedDate.year == now.year) {
-                          dateHeader = DateFormat('EEE, dd MMM').format(parsedDate);
-                        } else {
-                          dateHeader =
-                              DateFormat('EEE, dd MMM yyyy').format(parsedDate);
-                        }
-
-                        // Daily net total (excluding transfers)
-                        double dayNet = 0.0;
-                        bool hasCashFlow = false;
-                        for (final t in txsOnDate) {
-                          if (t.flowDirection == 'INFLOW') {
-                            dayNet += t.amount;
-                            hasCashFlow = true;
-                          } else if (t.flowDirection == 'OUTFLOW') {
-                            dayNet -= t.amount;
-                            hasCashFlow = true;
-                          }
-                        }
-
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 18),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-                                child: Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Text(
-                                      dateHeader.toUpperCase(),
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w700,
-                                        letterSpacing: 0.7,
-                                        color: textMuted,
-                                      ),
+                    // Compact Flow & Account Filter Strip
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      physics: const BouncingScrollPhysics(),
+                      child: Row(
+                        children: [
+                          _buildFilterPill(
+                            label: 'All',
+                            isSelected: _selectedFlow == 'ALL',
+                            isDark: isDark,
+                            cardColor: cardColor,
+                            borderColor: borderColor,
+                            textPrimary: textPrimary,
+                            textMuted: textMuted,
+                            onTap: () => setState(() => _selectedFlow = 'ALL'),
+                          ),
+                          _buildFilterPill(
+                            label: 'Income',
+                            isSelected: _selectedFlow == 'INFLOW',
+                            isDark: isDark,
+                            cardColor: cardColor,
+                            borderColor: borderColor,
+                            textPrimary: textPrimary,
+                            textMuted: textMuted,
+                            onTap: () =>
+                                setState(() => _selectedFlow = 'INFLOW'),
+                          ),
+                          _buildFilterPill(
+                            label: 'Expenses',
+                            isSelected: _selectedFlow == 'OUTFLOW',
+                            isDark: isDark,
+                            cardColor: cardColor,
+                            borderColor: borderColor,
+                            textPrimary: textPrimary,
+                            textMuted: textMuted,
+                            onTap: () =>
+                                setState(() => _selectedFlow = 'OUTFLOW'),
+                          ),
+                          _buildFilterPill(
+                            label: 'Transfers',
+                            isSelected: _selectedFlow == 'TRANSFER',
+                            isDark: isDark,
+                            cardColor: cardColor,
+                            borderColor: borderColor,
+                            textPrimary: textPrimary,
+                            textMuted: textMuted,
+                            onTap: () =>
+                                setState(() => _selectedFlow = 'TRANSFER'),
+                          ),
+                          if (accounts.length >= 2)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(10),
+                                onTap: () =>
+                                    _showAccountFilterSheet(accounts, isDark),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 11,
+                                    vertical: 7,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: _selectedAccountId != null
+                                        ? emerald.withValues(alpha: 0.14)
+                                        : cardColor,
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(
+                                      color: _selectedAccountId != null
+                                          ? emerald.withValues(alpha: 0.6)
+                                          : borderColor,
                                     ),
-                                    if (hasCashFlow)
-                                      CurrencyDisplay(
-                                        amount: dayNet,
-                                        style: TextStyle(
-                                          fontSize: 11.5,
-                                          fontWeight: FontWeight.w700,
-                                          color: dayNet > 0 ? emerald : textMuted,
-                                        ),
-                                      )
-                                    else
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
                                       Text(
-                                        '${txsOnDate.length} ${txsOnDate.length == 1 ? 'transfer' : 'transfers'}',
+                                        selectedAccountName,
                                         style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w600,
-                                          color: textMuted,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                          color: _selectedAccountId != null
+                                              ? emerald
+                                              : textPrimary,
                                         ),
                                       ),
-                                  ],
-                                ),
-                              ),
-                              // Single Grouped Card for the Day
-                              Container(
-                                decoration: BoxDecoration(
-                                  color: cardColor,
-                                  borderRadius: BorderRadius.circular(20),
-                                  border: Border.all(color: borderColor),
-                                  boxShadow: isDark
-                                      ? null
-                                      : [
-                                          BoxShadow(
-                                            color: Colors.black
-                                                .withValues(alpha: 0.03),
-                                            blurRadius: 12,
-                                            offset: const Offset(0, 3),
-                                          ),
-                                        ],
-                                ),
-                                child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(19),
-                                  child: Column(
-                                    children: List.generate(txsOnDate.length,
-                                        (index) {
-                                      final tx = txsOnDate[index];
-                                      final isLast =
-                                          index == txsOnDate.length - 1;
-                                      final cat = categories.firstWhere(
-                                        (c) => c.id == tx.categoryId,
-                                        orElse: () => AppCategory(
-                                          id: '',
-                                          name: tx.flowDirection == 'TRANSFER'
-                                              ? 'Transfer'
-                                              : 'General',
-                                          icon: tx.flowDirection == 'TRANSFER'
-                                              ? Icons.swap_horiz_rounded
-                                              : Icons.payments_rounded,
-                                          spent: 0,
-                                          budget: 0,
-                                          color: emerald,
-                                          categoryType: 'EXPENSE',
-                                        ),
-                                      );
-                                      final acc = accounts.firstWhere(
-                                        (a) => a.id == tx.accountId,
-                                        orElse: () => Account(
-                                          id: '',
-                                          name: 'Primary Account',
-                                          balance: 0,
-                                          type: 'checking',
-                                          color: Colors.grey,
-                                        ),
-                                      );
-                                      final targetAcc =
-                                          tx.transferTargetAccountId != null
-                                              ? accounts.firstWhere(
-                                                  (a) =>
-                                                      a.id ==
-                                                      tx.transferTargetAccountId,
-                                                  orElse: () => Account(
-                                                    id: '',
-                                                    name: 'Destination Account',
-                                                    balance: 0,
-                                                    type: 'checking',
-                                                    color: Colors.grey,
-                                                  ),
-                                                )
-                                              : null;
-
-                                      return Column(
-                                        children: [
-                                          Dismissible(
-                                            key: ValueKey('hist_${tx.id}'),
-                                            direction:
-                                                DismissDirection.endToStart,
-                                            dismissThresholds: const {
-                                              DismissDirection.endToStart: 0.45,
-                                            },
-                                            confirmDismiss: (_) =>
-                                                _confirmDeleteDialog(tx, cat),
-                                            background: Container(
-                                              alignment: Alignment.centerRight,
-                                              padding: const EdgeInsets.only(
-                                                right: 22,
-                                              ),
-                                              color: AppTheme.dangerRed
-                                                  .withValues(alpha: 0.14),
-                                              child: const Icon(
-                                                Icons.delete_outline_rounded,
-                                                color: AppTheme.dangerRed,
-                                                size: 20,
-                                              ),
-                                            ),
-                                            onDismissed: (_) {
-                                              ref
-                                                  .read(transactionsProvider
-                                                      .notifier)
-                                                  .deleteTransaction(tx.id);
-                                            },
-                                            child: _buildTransactionRow(
-                                              tx: tx,
-                                              cat: cat,
-                                              acc: acc,
-                                              targetAcc: targetAcc,
-                                              isDark: isDark,
-                                              borderColor: borderColor,
-                                              textPrimary: textPrimary,
-                                              textMuted: textMuted,
-                                              emerald: emerald,
-                                            ),
-                                          ),
-                                          if (!isLast)
-                                            Padding(
-                                              padding: const EdgeInsets.only(
-                                                left: 68,
-                                                right: 16,
-                                              ),
-                                              child: Container(
-                                                height: 1,
-                                                color: borderColor,
-                                              ),
-                                            ),
-                                        ],
-                                      );
-                                    }),
+                                      const SizedBox(width: 3),
+                                      Icon(
+                                        Icons.keyboard_arrow_down_rounded,
+                                        size: 15,
+                                        color: _selectedAccountId != null
+                                            ? emerald
+                                            : textMuted,
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ),
-                            ],
-                          ),
-                        );
-                      },
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+
+                    // Horizontal Day-by-Day Strip (synced with PageView)
+                    _buildDayStrip(
+                      dayKeys: dayKeys,
+                      groupedTxs: groupedTxs,
+                      activeIndex: safeDayIndex,
+                      todayDay: todayDay,
+                      isDark: isDark,
+                      cardColor: cardColor,
+                      borderColor: borderColor,
+                      textPrimary: textPrimary,
+                      textMuted: textMuted,
+                      emerald: emerald,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+
+              // Main Expanded Area: Swipe Left/Right Day-by-Day Transactions
+              Expanded(
+                child: _searchQuery.isNotEmpty
+                    ? _buildSearchResultsList(
+                        filteredTxs: filteredTxs,
+                        categories: categories,
+                        accounts: accounts,
+                        isDark: isDark,
+                        cardColor: cardColor,
+                        borderColor: borderColor,
+                        textPrimary: textPrimary,
+                        textMuted: textMuted,
+                        emerald: emerald,
+                        bottomClearance: bottomClearance,
+                      )
+                    : PageView.builder(
+                        controller: _dayPageController,
+                        physics: const BouncingScrollPhysics(),
+                        itemCount: dayKeys.length,
+                        onPageChanged: (index) {
+                          HapticFeedback.selectionClick();
+                          setState(() => _currentDayIndex = index);
+                          _scrollStripToIndex(index);
+                        },
+                        itemBuilder: (context, index) {
+                          final dateKey = dayKeys[index];
+                          final txsOnDate = groupedTxs[dateKey] ?? const [];
+                          final parsedDate = DateTime.parse(dateKey);
+
+                          return _buildDayPage(
+                            parsedDate: parsedDate,
+                            todayDay: todayDay,
+                            txsOnDate: txsOnDate,
+                            categories: categories,
+                            accounts: accounts,
+                            isDark: isDark,
+                            cardColor: cardColor,
+                            borderColor: borderColor,
+                            textPrimary: textPrimary,
+                            textMuted: textMuted,
+                            emerald: emerald,
+                            bottomClearance: bottomClearance,
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDayPage({
+    required DateTime parsedDate,
+    required DateTime todayDay,
+    required List<Transaction> txsOnDate,
+    required List<AppCategory> categories,
+    required List<Account> accounts,
+    required bool isDark,
+    required Color cardColor,
+    required Color borderColor,
+    required Color textPrimary,
+    required Color textMuted,
+    required Color emerald,
+    required double bottomClearance,
+  }) {
+    final diffDays = todayDay.difference(parsedDate).inDays;
+    final String dateTitle;
+    if (diffDays == 0) {
+      dateTitle = 'Today, ${DateFormat('dd MMM').format(parsedDate)}';
+    } else if (diffDays == 1) {
+      dateTitle = 'Yesterday, ${DateFormat('dd MMM').format(parsedDate)}';
+    } else if (parsedDate.year == todayDay.year) {
+      dateTitle = DateFormat('EEEE, dd MMM').format(parsedDate);
+    } else {
+      dateTitle = DateFormat('EEE, dd MMM yyyy').format(parsedDate);
+    }
+
+    double dayNet = 0.0;
+    bool hasCashFlow = false;
+    for (final t in txsOnDate) {
+      if (t.flowDirection == 'INFLOW') {
+        dayNet += t.amount;
+        hasCashFlow = true;
+      } else if (t.flowDirection == 'OUTFLOW') {
+        dayNet -= t.amount;
+        hasCashFlow = true;
+      }
+    }
+
+    return RefreshIndicator(
+      onRefresh: _onRefresh,
+      color: emerald,
+      backgroundColor: cardColor,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(
+          parent: BouncingScrollPhysics(),
+        ),
+        padding: EdgeInsets.fromLTRB(20, 2, 20, bottomClearance),
+        children: [
+          // Clean 1-line Day Header
+          Padding(
+            padding: const EdgeInsets.fromLTRB(2, 0, 2, 10),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  dateTitle,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.1,
+                    color: textPrimary,
+                  ),
+                ),
+                if (hasCashFlow)
+                  CurrencyDisplay(
+                    amount: dayNet,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: dayNet > 0 ? emerald : textMuted,
+                    ),
+                  )
+                else if (txsOnDate.isNotEmpty)
+                  Text(
+                    '${txsOnDate.length} ${txsOnDate.length == 1 ? 'transfer' : 'transfers'}',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: textMuted,
                     ),
                   ),
               ],
             ),
           ),
-        ),
+
+          if (txsOnDate.isEmpty)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 44),
+              decoration: BoxDecoration(
+                color: cardColor,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: borderColor),
+              ),
+              child: Column(
+                children: [
+                  Container(
+                    width: 46,
+                    height: 46,
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.05)
+                          : const Color(0xFFF1F5F9),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: borderColor),
+                    ),
+                    child: Icon(
+                      Icons.receipt_long_rounded,
+                      size: 21,
+                      color: textMuted,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    'No Transactions',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Swipe left or right to browse other days.',
+                    style: TextStyle(fontSize: 12.5, color: textMuted),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
+            )
+          else
+            Container(
+              decoration: BoxDecoration(
+                color: cardColor,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: borderColor),
+                boxShadow: isDark
+                    ? null
+                    : [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.03),
+                          blurRadius: 12,
+                          offset: const Offset(0, 3),
+                        ),
+                      ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(19),
+                child: Column(
+                  children: List.generate(txsOnDate.length, (index) {
+                    final tx = txsOnDate[index];
+                    final isLast = index == txsOnDate.length - 1;
+                    return _buildResolvedRow(
+                      tx: tx,
+                      isLast: isLast,
+                      showDateInSubtitle: false,
+                      categories: categories,
+                      accounts: accounts,
+                      isDark: isDark,
+                      borderColor: borderColor,
+                      textPrimary: textPrimary,
+                      textMuted: textMuted,
+                      emerald: emerald,
+                    );
+                  }),
+                ),
+              ),
+            ),
+        ],
       ),
+    );
+  }
+
+  Widget _buildSearchResultsList({
+    required List<Transaction> filteredTxs,
+    required List<AppCategory> categories,
+    required List<Account> accounts,
+    required bool isDark,
+    required Color cardColor,
+    required Color borderColor,
+    required Color textPrimary,
+    required Color textMuted,
+    required Color emerald,
+    required double bottomClearance,
+  }) {
+    if (filteredTxs.isEmpty) {
+      return ListView(
+        padding: EdgeInsets.fromLTRB(20, 12, 20, bottomClearance),
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
+            decoration: BoxDecoration(
+              color: cardColor,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: borderColor),
+            ),
+            child: Column(
+              children: [
+                Icon(Icons.search_off_rounded, size: 28, color: textMuted),
+                const SizedBox(height: 10),
+                Text(
+                  'No matches for "$_searchQuery"',
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                    color: textPrimary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+
+    return ListView(
+      physics: const BouncingScrollPhysics(),
+      padding: EdgeInsets.fromLTRB(20, 2, 20, bottomClearance),
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(2, 0, 2, 10),
+          child: Text(
+            '${filteredTxs.length} matching ${filteredTxs.length == 1 ? 'result' : 'results'}',
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: textMuted,
+            ),
+          ),
+        ),
+        Container(
+          decoration: BoxDecoration(
+            color: cardColor,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: borderColor),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(19),
+            child: Column(
+              children: List.generate(filteredTxs.length, (index) {
+                final tx = filteredTxs[index];
+                final isLast = index == filteredTxs.length - 1;
+                return _buildResolvedRow(
+                  tx: tx,
+                  isLast: isLast,
+                  showDateInSubtitle: true,
+                  categories: categories,
+                  accounts: accounts,
+                  isDark: isDark,
+                  borderColor: borderColor,
+                  textPrimary: textPrimary,
+                  textMuted: textMuted,
+                  emerald: emerald,
+                );
+              }),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildResolvedRow({
+    required Transaction tx,
+    required bool isLast,
+    required bool showDateInSubtitle,
+    required List<AppCategory> categories,
+    required List<Account> accounts,
+    required bool isDark,
+    required Color borderColor,
+    required Color textPrimary,
+    required Color textMuted,
+    required Color emerald,
+  }) {
+    final cat = categories.firstWhere(
+      (c) => c.id == tx.categoryId,
+      orElse: () => AppCategory(
+        id: '',
+        name: tx.flowDirection == 'TRANSFER' ? 'Transfer' : 'General',
+        icon: tx.flowDirection == 'TRANSFER'
+            ? Icons.swap_horiz_rounded
+            : Icons.payments_rounded,
+        spent: 0,
+        budget: 0,
+        color: emerald,
+        categoryType: 'EXPENSE',
+      ),
+    );
+    final acc = accounts.firstWhere(
+      (a) => a.id == tx.accountId,
+      orElse: () => Account(
+        id: '',
+        name: 'Primary Account',
+        balance: 0,
+        type: 'checking',
+        color: Colors.grey,
+      ),
+    );
+    final targetAcc = tx.transferTargetAccountId != null
+        ? accounts.firstWhere(
+            (a) => a.id == tx.transferTargetAccountId,
+            orElse: () => Account(
+              id: '',
+              name: 'Destination Account',
+              balance: 0,
+              type: 'checking',
+              color: Colors.grey,
+            ),
+          )
+        : null;
+
+    return Column(
+      children: [
+        _buildTransactionRow(
+          tx: tx,
+          cat: cat,
+          acc: acc,
+          targetAcc: targetAcc,
+          showDateInSubtitle: showDateInSubtitle,
+          isDark: isDark,
+          borderColor: borderColor,
+          textPrimary: textPrimary,
+          textMuted: textMuted,
+          emerald: emerald,
+        ),
+        if (!isLast)
+          Padding(
+            padding: const EdgeInsets.only(left: 68, right: 16),
+            child: Container(height: 1, color: borderColor),
+          ),
+      ],
     );
   }
 
@@ -1516,179 +1403,6 @@ class _TransactionsHistoryPageState
     );
   }
 
-  Widget _buildSummaryCard({
-    required double netPeriodFlow,
-    required double periodCredits,
-    required double periodDebits,
-    required bool isDark,
-    required Color cardColor,
-    required Color borderColor,
-    required Color textPrimary,
-    required Color textMuted,
-    required Color emerald,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: cardColor,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: borderColor),
-        boxShadow: isDark
-            ? null
-            : [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.04),
-                  blurRadius: 16,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Net Cash Flow',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: textMuted,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    CurrencyDisplay(
-                      amount: netPeriodFlow,
-                      fitScale: true,
-                      style: TextStyle(
-                        fontSize: 26,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.8,
-                        color: netPeriodFlow > 0
-                            ? emerald
-                            : (netPeriodFlow < 0
-                                ? AppTheme.dangerRed
-                                : textPrimary),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              InkWell(
-                onTap: () => _showHorizonPicker(isDark),
-                borderRadius: BorderRadius.circular(11),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 11,
-                    vertical: 7,
-                  ),
-                  decoration: BoxDecoration(
-                    color: isDark
-                        ? Colors.white.withValues(alpha: 0.05)
-                        : const Color(0xFFF4F6F9),
-                    borderRadius: BorderRadius.circular(11),
-                    border: Border.all(color: borderColor),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.calendar_today_rounded,
-                        size: 13,
-                        color: emerald,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        _getHorizonTitle(_selectedHorizon),
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: textPrimary,
-                        ),
-                      ),
-                      const SizedBox(width: 3),
-                      Icon(
-                        Icons.keyboard_arrow_down_rounded,
-                        size: 15,
-                        color: textMuted,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Container(height: 1, color: borderColor),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Income',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w500,
-                        color: textMuted,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    CurrencyDisplay(
-                      amount: periodCredits,
-                      fitScale: true,
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: emerald,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Container(width: 1, height: 30, color: borderColor),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Spent',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w500,
-                        color: textMuted,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    CurrencyDisplay(
-                      amount: periodDebits,
-                      fitScale: true,
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: textPrimary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildFilterPill({
     required String label,
     required bool isSelected,
@@ -1705,17 +1419,17 @@ class _TransactionsHistoryPageState
     return Padding(
       padding: const EdgeInsets.only(right: 8),
       child: InkWell(
-        borderRadius: BorderRadius.circular(11),
+        borderRadius: BorderRadius.circular(10),
         onTap: () {
           HapticFeedback.selectionClick();
           onTap();
         },
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 140),
-          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
           decoration: BoxDecoration(
             color: isSelected ? activeBg : cardColor,
-            borderRadius: BorderRadius.circular(11),
+            borderRadius: BorderRadius.circular(10),
             border: Border.all(
               color: isSelected ? activeBg : borderColor,
             ),
@@ -1733,11 +1447,129 @@ class _TransactionsHistoryPageState
     );
   }
 
+  Widget _buildDayStrip({
+    required List<String> dayKeys,
+    required Map<String, List<Transaction>> groupedTxs,
+    required int activeIndex,
+    required DateTime todayDay,
+    required bool isDark,
+    required Color cardColor,
+    required Color borderColor,
+    required Color textPrimary,
+    required Color textMuted,
+    required Color emerald,
+  }) {
+    final activeBg = isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
+    final activeText = isDark ? const Color(0xFF0B0D10) : Colors.white;
+    final activeMuted = isDark
+        ? const Color(0xFF475569)
+        : Colors.white.withValues(alpha: 0.72);
+
+    return SizedBox(
+      height: 66,
+      child: ListView.separated(
+        controller: _dayStripScrollController,
+        scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
+        itemCount: dayKeys.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        itemBuilder: (context, index) {
+          final key = dayKeys[index];
+          final date = DateTime.parse(key);
+          final isSelected = activeIndex == index;
+          final hasTxs = groupedTxs.containsKey(key);
+          final diffDays = todayDay.difference(date).inDays;
+
+          final String topLabel = diffDays == 0
+              ? 'TODAY'
+              : (diffDays == 1
+                  ? 'YEST'
+                  : DateFormat('EEE').format(date).toUpperCase());
+
+          return InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: () => _selectDay(index),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 140),
+              width: 56,
+              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+              decoration: BoxDecoration(
+                color: isSelected ? activeBg : cardColor,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: isSelected ? activeBg : borderColor,
+                ),
+              ),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      topLabel,
+                      style: TextStyle(
+                        fontSize: 9,
+                        height: 1.1,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.4,
+                        color: isSelected ? activeMuted : textMuted,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${date.day}',
+                      style: TextStyle(
+                        fontSize: 16,
+                        height: 1.1,
+                        fontWeight: FontWeight.w800,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                        color: isSelected ? activeText : textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          DateFormat('MMM').format(date).toUpperCase(),
+                          style: TextStyle(
+                            fontSize: 8.5,
+                            height: 1.1,
+                            fontWeight: FontWeight.w700,
+                            color: isSelected ? activeMuted : textMuted,
+                          ),
+                        ),
+                        if (hasTxs) ...[
+                          const SizedBox(width: 3),
+                          Container(
+                            width: 4,
+                            height: 4,
+                            decoration: BoxDecoration(
+                              color: emerald,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   Widget _buildTransactionRow({
     required Transaction tx,
     required AppCategory cat,
     required Account acc,
     required Account? targetAcc,
+    required bool showDateInSubtitle,
     required bool isDark,
     required Color borderColor,
     required Color textPrimary,
@@ -1747,9 +1579,13 @@ class _TransactionsHistoryPageState
     final isCredit = tx.flowDirection == 'INFLOW';
     final isTransfer = tx.flowDirection == 'TRANSFER';
 
+    final timePart = showDateInSubtitle
+        ? DateFormat('dd MMM, HH:mm').format(tx.timestamp)
+        : DateFormat('HH:mm').format(tx.timestamp);
+
     final subtitleText = isTransfer && targetAcc != null
-        ? '${acc.name} → ${targetAcc.name} • ${DateFormat('HH:mm').format(tx.timestamp)}'
-        : '${acc.name} • ${DateFormat('HH:mm').format(tx.timestamp)}';
+        ? '${acc.name} → ${targetAcc.name} • $timePart'
+        : '${acc.name} • $timePart';
 
     return Material(
       color: Colors.transparent,
@@ -1759,7 +1595,7 @@ class _TransactionsHistoryPageState
           _showTransactionDetail(tx, cat, acc, targetAcc, isDark);
         },
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           child: Row(
             children: [
               Container(
@@ -1786,7 +1622,7 @@ class _TransactionsHistoryPageState
                     Text(
                       tx.description ?? cat.name,
                       style: TextStyle(
-                        fontSize: 14,
+                        fontSize: 14.5,
                         fontWeight: FontWeight.w600,
                         color: textPrimary,
                       ),
@@ -1841,7 +1677,7 @@ class _TransactionsHistoryPageState
                     ? tx.amount
                     : (isTransfer ? tx.amount : -tx.amount),
                 style: TextStyle(
-                  fontSize: 14.5,
+                  fontSize: 15,
                   fontWeight: FontWeight.w700,
                   color: isCredit
                       ? emerald
@@ -1851,175 +1687,6 @@ class _TransactionsHistoryPageState
             ],
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _buildDayStrip({
-    required List<String> dayStripKeys,
-    required Map<String, List<Transaction>> groupedTxs,
-    required String? effectiveDateKey,
-    required int totalCount,
-    required DateTime todayDay,
-    required bool isDark,
-    required Color cardColor,
-    required Color borderColor,
-    required Color textPrimary,
-    required Color textMuted,
-    required Color emerald,
-  }) {
-    final activeBg = isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
-    final activeText = isDark ? const Color(0xFF0B0D10) : Colors.white;
-    final activeMuted = isDark
-        ? const Color(0xFF475569)
-        : Colors.white.withValues(alpha: 0.72);
-
-    return SizedBox(
-      height: 68,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(),
-        itemCount: dayStripKeys.length + 1,
-        separatorBuilder: (_, _) => const SizedBox(width: 8),
-        itemBuilder: (context, index) {
-          if (index == 0) {
-            final isSelected = effectiveDateKey == null;
-            return InkWell(
-              borderRadius: BorderRadius.circular(14),
-              onTap: () {
-                HapticFeedback.selectionClick();
-                setState(() => _selectedDateKey = null);
-              },
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 140),
-                width: 58,
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                decoration: BoxDecoration(
-                  color: isSelected ? activeBg : cardColor,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: isSelected ? activeBg : borderColor,
-                  ),
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      'ALL',
-                      style: TextStyle(
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.6,
-                        color: isSelected ? activeMuted : textMuted,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '$totalCount',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                        color: isSelected ? activeText : textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 1),
-                    Text(
-                      'DAYS',
-                      style: TextStyle(
-                        fontSize: 8.5,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.5,
-                        color: isSelected ? activeMuted : textMuted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          }
-
-          final key = dayStripKeys[index - 1];
-          final date = DateTime.parse(key);
-          final isSelected = effectiveDateKey == key;
-          final hasTxs = groupedTxs.containsKey(key);
-          final diffDays = todayDay.difference(date).inDays;
-
-          final String topLabel = diffDays == 0
-              ? 'TODAY'
-              : (diffDays == 1
-                  ? 'YEST'
-                  : DateFormat('EEE').format(date).toUpperCase());
-
-          return InkWell(
-            borderRadius: BorderRadius.circular(14),
-            onTap: () {
-              HapticFeedback.selectionClick();
-              setState(() => _selectedDateKey = key);
-            },
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 140),
-              width: 56,
-              padding: const EdgeInsets.symmetric(vertical: 7),
-              decoration: BoxDecoration(
-                color: isSelected ? activeBg : cardColor,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: isSelected ? activeBg : borderColor,
-                ),
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    topLabel,
-                    style: TextStyle(
-                      fontSize: 9,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.4,
-                      color: isSelected ? activeMuted : textMuted,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '${date.day}',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                      color: isSelected ? activeText : textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        DateFormat('MMM').format(date).toUpperCase(),
-                        style: TextStyle(
-                          fontSize: 8.5,
-                          fontWeight: FontWeight.w700,
-                          color: isSelected ? activeMuted : textMuted,
-                        ),
-                      ),
-                      if (hasTxs) ...[
-                        const SizedBox(width: 3),
-                        Container(
-                          width: 4,
-                          height: 4,
-                          decoration: BoxDecoration(
-                            color: emerald,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
       ),
     );
   }
