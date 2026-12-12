@@ -144,34 +144,16 @@ class _TransactionsHistoryPageState extends ConsumerState<TransactionsHistoryPag
     final isCredit = tx.flowDirection == 'INFLOW';
     final isTransfer = tx.flowDirection == 'TRANSFER';
 
-    showModalBottomSheet(
+    showAppModalSheet<void>(
       context: context,
-      useRootNavigator: true,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (ctx) => Container(
-        decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF101726) : Colors.white,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-          border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
-        ),
-        padding: EdgeInsets.fromLTRB(24, 24, 24, MediaQuery.of(context).padding.bottom + 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.grey.withValues(alpha: 0.3),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-            ),
-            const SizedBox(height: 18),
-            Row(
+      builder: (ctx) => AppModalSheet(
+        includeKeyboardInset: false,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Expanded(
@@ -261,11 +243,8 @@ class _TransactionsHistoryPageState extends ConsumerState<TransactionsHistoryPag
                   child: ElevatedButton.icon(
                     onPressed: () {
                       Navigator.pop(ctx);
-                      showModalBottomSheet(
+                      showAppModalSheet<void>(
                         context: context,
-                        useRootNavigator: true,
-                        isScrollControlled: true,
-                        backgroundColor: Colors.transparent,
                         builder: (_) => AddTransactionModal(existingTransaction: tx),
                       );
                     },
@@ -283,6 +262,7 @@ class _TransactionsHistoryPageState extends ConsumerState<TransactionsHistoryPag
               ],
             ),
           ],
+        ),
         ),
       ),
     );

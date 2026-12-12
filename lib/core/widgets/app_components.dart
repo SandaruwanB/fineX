@@ -182,15 +182,118 @@ class AppSheetHandle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Center(
       child: Container(
-        width: 40,
+        width: 36,
         height: 4,
         decoration: BoxDecoration(
-          color: Colors.grey.withValues(alpha: 0.3),
-          borderRadius: BorderRadius.circular(10),
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.18)
+              : const Color(0xFF94A3B8).withValues(alpha: 0.55),
+          borderRadius: BorderRadius.circular(99),
         ),
       ),
+    );
+  }
+}
+
+/// Shows a unified neo-minimalist modal bottom sheet on the root navigator
+/// (always above the floating launcher dock) with a consistent dimmed barrier.
+Future<T?> showAppModalSheet<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  bool isScrollControlled = true,
+  bool isDismissible = true,
+  bool enableDrag = true,
+}) {
+  return showModalBottomSheet<T>(
+    context: context,
+    useRootNavigator: true,
+    isScrollControlled: isScrollControlled,
+    isDismissible: isDismissible,
+    enableDrag: enableDrag,
+    backgroundColor: Colors.transparent,
+    barrierColor: Colors.black.withValues(alpha: 0.52),
+    builder: builder,
+  );
+}
+
+/// Unified neo-minimalist bottom sheet container shared across all modals.
+///
+/// Guarantees consistent dark/light surfaces, 28px top radius, 1px top hairline
+/// border, standard drag handle, max-height cap, and automatic keyboard +
+/// bottom system navigation bar safe clearance.
+class AppModalSheet extends StatelessWidget {
+  final Widget child;
+  final EdgeInsetsGeometry? padding;
+  final double maxHeightFactor;
+  final bool showHandle;
+  final bool includeKeyboardInset;
+
+  const AppModalSheet({
+    super.key,
+    required this.child,
+    this.padding,
+    this.maxHeightFactor = 0.92,
+    this.showHandle = true,
+    this.includeKeyboardInset = true,
+  });
+
+  static Color surfaceColor(bool isDark) =>
+      isDark ? const Color(0xFF14171D) : Colors.white;
+
+  static Color borderColor(bool isDark) => isDark
+      ? Colors.white.withValues(alpha: 0.10)
+      : const Color(0xFFDCE3EC);
+
+  static Color secondarySurfaceColor(bool isDark) => isDark
+      ? Colors.white.withValues(alpha: 0.05)
+      : const Color(0xFFF4F6F9);
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final viewInsetsBottom =
+        includeKeyboardInset ? MediaQuery.viewInsetsOf(context).bottom : 0.0;
+    final viewPaddingBottom = MediaQuery.viewPaddingOf(context).bottom;
+    final bottomSafe = viewInsetsBottom > 0
+        ? viewInsetsBottom + 16.0
+        : viewPaddingBottom + 20.0;
+
+    final resolvedPadding = padding ??
+        EdgeInsets.fromLTRB(22, showHandle ? 12 : 20, 22, bottomSafe);
+
+    return Container(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * maxHeightFactor,
+      ),
+      decoration: BoxDecoration(
+        color: surfaceColor(isDark),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        border: Border(
+          top: BorderSide(color: borderColor(isDark), width: 1),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.55 : 0.14),
+            blurRadius: 28,
+            offset: const Offset(0, -6),
+          ),
+        ],
+      ),
+      padding: resolvedPadding,
+      child: showHandle
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const AppSheetHandle(),
+                const SizedBox(height: 16),
+                Flexible(child: child),
+              ],
+            )
+          : child,
     );
   }
 }

@@ -40,22 +40,16 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
 
   void _openFastLog({String flow = 'OUTFLOW'}) {
     HapticFeedback.lightImpact();
-    showModalBottomSheet(
+    showAppModalSheet<void>(
       context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (ctx) => FastLogModal(initialFlow: flow),
     );
   }
 
   void _openDetailedEntry() {
     HapticFeedback.lightImpact();
-    showModalBottomSheet(
+    showAppModalSheet<void>(
       context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (ctx) => const AddTransactionModal(),
     );
   }
@@ -103,38 +97,21 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
   }
 
   void _showTransactionDetail(Transaction tx, AppCategory cat, Account acc, bool isDark) {
-    final cardColor = isDark ? _kDarkCard : _kLightCard;
-    final borderColor = isDark
-        ? Colors.white.withValues(alpha: 0.10)
-        : const Color(0xFFDCE3EC);
+    final borderColor = AppModalSheet.borderColor(isDark);
     final emerald = isDark ? _kEmeraldDark : _kEmeraldLight;
     final textPrimary = isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
     final textMuted = isDark ? const Color(0xFF8B949E) : const Color(0xFF64748B);
 
-    showModalBottomSheet(
+    showAppModalSheet<void>(
       context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
-        decoration: BoxDecoration(
-          color: cardColor,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-          border: Border(top: BorderSide(color: borderColor, width: 1)),
-        ),
-        padding: EdgeInsets.fromLTRB(
-          24,
-          16,
-          24,
-          MediaQuery.viewPaddingOf(ctx).bottom + 24,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const AppSheetHandle(),
-            const SizedBox(height: 20),
-            Row(
+      builder: (ctx) => AppModalSheet(
+        includeKeyboardInset: false,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
               children: [
                 Container(
                   width: 44,
@@ -218,11 +195,8 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                   child: ElevatedButton.icon(
                     onPressed: () {
                       Navigator.pop(ctx);
-                      showModalBottomSheet(
+                      showAppModalSheet<void>(
                         context: context,
-                        useRootNavigator: true,
-                        isScrollControlled: true,
-                        backgroundColor: Colors.transparent,
                         builder: (_) => AddTransactionModal(existingTransaction: tx),
                       );
                     },
@@ -240,6 +214,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
               ],
             ),
           ],
+        ),
         ),
       ),
     );

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/app_components.dart';
 import '../../../core/widgets/flow_segmented_control.dart';
 import '../../../core/widgets/split_transaction_list.dart';
 import '../../accounts/accounts_provider.dart';
@@ -307,17 +308,7 @@ class _AddTransactionModalState extends ConsumerState<AddTransactionModal> {
       activeAccent = const Color(0xFFF43F5E);
     }
 
-    return Container(
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF111827) : Colors.white,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      padding: EdgeInsets.only(
-        left: 24,
-        right: 24,
-        top: 24,
-        bottom: MediaQuery.of(context).viewInsets.bottom + MediaQuery.of(context).padding.bottom + 24,
-      ),
+    return AppModalSheet(
       child: Form(
         key: _formKey,
         child: SingleChildScrollView(
@@ -325,18 +316,6 @@ class _AddTransactionModalState extends ConsumerState<AddTransactionModal> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 5,
-                  decoration: BoxDecoration(
-                    color: Colors.grey.withValues(alpha: 0.3),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 20),
-
               Text(
                 _isEditing ? 'Edit Transaction' : 'Record Transaction',
                 style: Theme.of(context).textTheme.titleLarge?.copyWith(

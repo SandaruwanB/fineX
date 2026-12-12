@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../constants/app_icons.dart';
 import '../services/preference_service.dart';
 import '../theme/theme_provider.dart';
+import 'app_components.dart';
 import 'responsive_layout.dart';
 import '../../features/transactions/presentation/add_transaction_modal.dart';
 import '../../features/transactions/presentation/fast_log_modal.dart';
@@ -71,34 +72,24 @@ class _FloatingLauncherDockState extends ConsumerState<_FloatingLauncherDock> {
 
   void _openModulesSheet() {
     HapticFeedback.lightImpact();
-    showModalBottomSheet<void>(
+    showAppModalSheet<void>(
       context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      barrierColor: Colors.black.withValues(alpha: 0.48),
       builder: (_) => _AppLauncherSheet(activeRoute: widget.activeRoute),
     );
   }
 
   void _openQuickAdd() {
     HapticFeedback.mediumImpact();
-    showModalBottomSheet<void>(
+    showAppModalSheet<void>(
       context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (_) => const FastLogModal(initialFlow: 'OUTFLOW'),
     );
   }
 
   void _openDetailedAdd() {
     HapticFeedback.heavyImpact();
-    showModalBottomSheet<void>(
+    showAppModalSheet<void>(
       context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (_) => const AddTransactionModal(),
     );
   }
@@ -366,16 +357,7 @@ class _AppLauncherSheetState extends ConsumerState<_AppLauncherSheet>
             mainAxisSize: MainAxisSize.min,
             children: [
               // Minimalist Drag Handle
-              Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? Colors.white.withValues(alpha: 0.18)
-                      : const Color(0xFF94A3B8).withValues(alpha: 0.55),
-                  borderRadius: BorderRadius.circular(99),
-                ),
-              ),
+              const AppSheetHandle(),
               const SizedBox(height: 16),
 
               // Executive Header Row (Title + Quick Theme Toggle)

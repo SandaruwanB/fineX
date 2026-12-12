@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/app_components.dart';
 import '../../../core/constants/currencies.dart';
 import '../../../core/services/preference_service.dart';
 import '../../accounts/accounts_provider.dart';
@@ -181,39 +182,12 @@ class _FastLogModalState extends ConsumerState<FastLogModal> {
     final isExpense = _flowDirection == 'OUTFLOW';
     final primaryColor = isExpense ? AppTheme.dangerRed : AppTheme.emeraldGreen;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF0D131F) : Colors.white,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        border: Border.all(
-          color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
-          width: 1,
-        ),
-      ),
-      padding: EdgeInsets.only(
-        top: 16,
-        left: 20,
-        right: 20,
-        bottom: MediaQuery.of(context).viewInsets.bottom + MediaQuery.of(context).padding.bottom + 20,
-      ),
+    return AppModalSheet(
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Drag Handle
-            Center(
-              child: Container(
-                width: 44,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.grey.withValues(alpha: 0.3),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-
             // Header Row: Segmented Flow Toggle & Account Picker Pill
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -682,42 +656,23 @@ class _FastLogModalState extends ConsumerState<FastLogModal> {
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    showModalBottomSheet(
+    showAppModalSheet<void>(
       context: context,
-      useRootNavigator: true,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      enableDrag: true,
-      isDismissible: true,
       builder: (ctx) {
-        return Container(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.of(context).size.height * 0.65,
-          ),
-          padding: EdgeInsets.only(bottom: MediaQuery.viewPaddingOf(ctx).bottom),
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF101726) : Colors.white,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-            border: Border.all(
-              color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
-            ),
+        return AppModalSheet(
+          maxHeightFactor: 0.68,
+          includeKeyboardInset: false,
+          padding: EdgeInsets.fromLTRB(
+            0,
+            12,
+            0,
+            MediaQuery.viewPaddingOf(ctx).bottom + 12,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const SizedBox(height: 10),
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: Colors.grey.withValues(alpha: 0.3),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 10, 12, 10),
+                padding: const EdgeInsets.fromLTRB(20, 0, 12, 10),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -822,42 +777,23 @@ class _FastLogModalState extends ConsumerState<FastLogModal> {
   void _showCategorySelectMenu(BuildContext context, List<AppCategory> categories) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    showModalBottomSheet(
+    showAppModalSheet<void>(
       context: context,
-      useRootNavigator: true,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      enableDrag: true,
-      isDismissible: true,
       builder: (ctx) {
-        return Container(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.of(context).size.height * 0.65,
-          ),
-          padding: EdgeInsets.only(bottom: MediaQuery.viewPaddingOf(ctx).bottom),
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF101726) : Colors.white,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-            border: Border.all(
-              color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
-            ),
+        return AppModalSheet(
+          maxHeightFactor: 0.68,
+          includeKeyboardInset: false,
+          padding: EdgeInsets.fromLTRB(
+            0,
+            12,
+            0,
+            MediaQuery.viewPaddingOf(ctx).bottom + 12,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const SizedBox(height: 10),
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: Colors.grey.withValues(alpha: 0.3),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 10, 12, 10),
+                padding: const EdgeInsets.fromLTRB(20, 0, 12, 10),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [

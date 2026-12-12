@@ -707,11 +707,8 @@ class _ScheduledPaymentsPageState extends ConsumerState<ScheduledPaymentsPage> {
 
   void _showAddEditScheduleModal(BuildContext context, {ScheduledPayment? existing}) {
     HapticFeedback.lightImpact();
-    showModalBottomSheet(
+    showAppModalSheet<void>(
       context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (ctx) => FastScheduleModal(existing: existing),
     );
   }
