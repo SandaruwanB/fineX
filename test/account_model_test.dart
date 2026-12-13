@@ -53,5 +53,30 @@ void main() {
       expect(downgraded.isDefault, false);
       expect(downgraded.isSystem, false);
     });
+
+    test('Credit card account computes used, available credit, utilization, and roundtrips billing days', () {
+      final card = Account(
+        id: 'cc_001',
+        name: 'Visa Platinum',
+        balance: -40000.0,
+        type: 'credit',
+        color: const Color(0xFF10B981),
+        creditLimit: 200000.0,
+        statementDay: 20,
+        dueDay: 5,
+      );
+
+      expect(card.isCreditCard, true);
+      expect(card.creditUsed, 40000.0);
+      expect(card.availableCredit, 160000.0);
+      expect(card.creditUtilization, closeTo(0.20, 0.0001));
+      expect(card.nextDueDate, isNotNull);
+
+      final roundtrip = Account.fromMap(card.toMap());
+      expect(roundtrip.creditLimit, 200000.0);
+      expect(roundtrip.statementDay, 20);
+      expect(roundtrip.dueDay, 5);
+      expect(roundtrip.creditUsed, 40000.0);
+    });
   });
 }

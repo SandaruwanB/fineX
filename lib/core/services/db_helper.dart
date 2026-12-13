@@ -45,7 +45,7 @@ class DbHelper {
         return await openDatabase(
             path,
             password: password,
-            version: 7,
+            version: 8,
             onConfigure: (db) async {
                 // Wait up to 10 seconds for locks to clear instead of throwing SQLiteDatabaseLockedException (code 5)
                 try {
@@ -102,7 +102,10 @@ class DbHelper {
         type TEXT NOT NULL,
         color INTEGER NOT NULL,
         is_default INTEGER NOT NULL DEFAULT 0,
-        is_system INTEGER NOT NULL DEFAULT 0
+        is_system INTEGER NOT NULL DEFAULT 0,
+        credit_limit REAL NOT NULL DEFAULT 0.0,
+        statement_day INTEGER,
+        due_day INTEGER
       )
     ''');
 
@@ -306,6 +309,24 @@ class DbHelper {
           FOREIGN KEY (schedule_id) REFERENCES scheduled_payments (id) ON DELETE CASCADE
         )
       ''');
+    }
+
+    if (oldVersion < 8) {
+      try {
+        await db.execute(
+          'ALTER TABLE accounts ADD COLUMN credit_limit REAL NOT NULL DEFAULT 0.0',
+        );
+      } catch (_) {}
+      try {
+        await db.execute(
+          'ALTER TABLE accounts ADD COLUMN statement_day INTEGER',
+        );
+      } catch (_) {}
+      try {
+        await db.execute(
+          'ALTER TABLE accounts ADD COLUMN due_day INTEGER',
+        );
+      } catch (_) {}
     }
   }
 
