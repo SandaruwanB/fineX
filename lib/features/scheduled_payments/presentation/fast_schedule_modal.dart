@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/app_components.dart';
+
 import '../../../core/constants/currencies.dart';
 import '../../../core/services/preference_service.dart';
+import '../../../core/widgets/app_components.dart';
 import '../../accounts/accounts_provider.dart';
 import '../../categories/categories_provider.dart';
 import '../scheduled_payment_model.dart';
@@ -33,6 +33,8 @@ class _FastScheduleModalState extends ConsumerState<FastScheduleModal> {
   late bool _isAutoDeduct;
   late bool _notifyOnDeduct;
 
+  bool get _isEditing => widget.existing != null;
+
   @override
   void initState() {
     super.initState();
@@ -54,11 +56,11 @@ class _FastScheduleModalState extends ConsumerState<FastScheduleModal> {
       _notifyOnDeduct = existing.notifyOnDeduct;
     } else {
       _amountStr = '0';
-      _frequency = 'ONE_TIME';
+      _frequency = 'MONTHLY';
       _titleController = TextEditingController();
-      _selectedTime = const TimeOfDay(hour: 12, minute: 0);
+      _selectedTime = const TimeOfDay(hour: 9, minute: 0);
       _selectedOneTimeDate = DateTime.now();
-      _selectedDayOfMonth = 1;
+      _selectedDayOfMonth = DateTime.now().day;
       _selectedMonthOfYear = DateTime.now().month;
       _selectedDayOfYear = DateTime.now().day;
       _isAutoDeduct = true;
@@ -126,8 +128,7 @@ class _FastScheduleModalState extends ConsumerState<FastScheduleModal> {
     if (amount <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Please enter a valid amount greater than 0'),
-          behavior: SnackBarBehavior.floating,
+          content: Text('Please enter a valid amount greater than 0.'),
         ),
       );
       return;
@@ -166,7 +167,9 @@ class _FastScheduleModalState extends ConsumerState<FastScheduleModal> {
         notifyOnDeduct: _notifyOnDeduct,
         nextDueAt: nextDue,
       );
-      await ref.read(scheduledPaymentsProvider.notifier).updateSchedule(updated);
+      await ref
+          .read(scheduledPaymentsProvider.notifier)
+          .updateSchedule(updated);
     } else {
       await ref.read(scheduledPaymentsProvider.notifier).addSchedule(
             title: title,
@@ -189,23 +192,10 @@ class _FastScheduleModalState extends ConsumerState<FastScheduleModal> {
       Navigator.pop(context);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          backgroundColor: AppTheme.darkSurface,
-          content: Row(
-            children: [
-              const Icon(Icons.check_circle_rounded, color: AppTheme.emeraldGreen, size: 20),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  widget.existing != null
-                      ? 'Updated schedule "$title"'
-                      : 'Created $_frequency schedule for $title ($amount)',
-                  style: const TextStyle(fontWeight: FontWeight.w700, color: Colors.white),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
+          content: Text(
+            _isEditing
+                ? 'Updated schedule "$title".'
+                : 'Scheduled "$title" successfully.',
           ),
         ),
       );
@@ -220,20 +210,38 @@ class _FastScheduleModalState extends ConsumerState<FastScheduleModal> {
     final accounts = ref.watch(accountsProvider);
     final categories = ref.watch(categoriesProvider);
 
-    final expenseCategories = categories.where((c) => c.categoryType == 'EXPENSE').toList();
-    final sortedCategories = List<AppCategory>.from(expenseCategories.isNotEmpty ? expenseCategories : categories)
-      ..sort((a, b) => (b.isDefault ? 1 : 0).compareTo(a.isDefault ? 1 : 0));
+    final emerald = isDark ? const Color(0xFF10B981) : const Color(0xFF059669);
+    final textPrimary =
+        isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
+    final textMuted =
+        isDark ? const Color(0xFF8B949E) : const Color(0xFF64748B);
+    final secondarySurface = AppModalSheet.secondarySurfaceColor(isDark);
+    final borderColor = AppModalSheet.borderColor(isDark);
 
-    if (_selectedCategoryId == null || !sortedCategories.any((c) => c.id == _selectedCategoryId)) {
+    final expenseCategories =
+        categories.where((c) => c.categoryType == 'EXPENSE').toList();
+    final sortedCategories = List<AppCategory>.from(
+      expenseCategories.isNotEmpty ? expenseCategories : categories,
+    )..sort((a, b) => (b.isDefault ? 1 : 0).compareTo(a.isDefault ? 1 : 0));
+
+    if (_selectedCategoryId == null ||
+        !sortedCategories.any((c) => c.id == _selectedCategoryId)) {
       if (sortedCategories.isNotEmpty) {
-        final defaultCat = sortedCategories.firstWhere((c) => c.isDefault, orElse: () => sortedCategories.first);
+        final defaultCat = sortedCategories.firstWhere(
+          (c) => c.isDefault,
+          orElse: () => sortedCategories.first,
+        );
         _selectedCategoryId = defaultCat.id;
       }
     }
 
-    if (_selectedAccountId == null || !accounts.any((a) => a.id == _selectedAccountId)) {
+    if (_selectedAccountId == null ||
+        !accounts.any((a) => a.id == _selectedAccountId)) {
       if (accounts.isNotEmpty) {
-        final defaultAcc = accounts.firstWhere((a) => a.isDefault, orElse: () => accounts.first);
+        final defaultAcc = accounts.firstWhere(
+          (a) => a.isDefault,
+          orElse: () => accounts.first,
+        );
         _selectedAccountId = defaultAcc.id;
       }
     }
@@ -242,7 +250,13 @@ class _FastScheduleModalState extends ConsumerState<FastScheduleModal> {
       (a) => a.id == _selectedAccountId,
       orElse: () => accounts.isNotEmpty
           ? accounts.first
-          : Account(id: '', name: 'Default Vault', balance: 0.0, type: 'checking', color: Colors.grey),
+          : Account(
+              id: '',
+              name: 'Default Account',
+              balance: 0.0,
+              type: 'checking',
+              color: Colors.grey,
+            ),
     );
 
     final activeCategory = sortedCategories.firstWhere(
@@ -255,12 +269,10 @@ class _FastScheduleModalState extends ConsumerState<FastScheduleModal> {
               icon: Icons.subscriptions_rounded,
               spent: 0,
               budget: 0,
-              color: AppTheme.emeraldGreen,
+              color: emerald,
               categoryType: 'EXPENSE',
             ),
     );
-
-    final primaryColor = AppTheme.emeraldGreen;
 
     return AppModalSheet(
       child: SingleChildScrollView(
@@ -269,95 +281,119 @@ class _FastScheduleModalState extends ConsumerState<FastScheduleModal> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Header Row: Modal Title & Account Selector Pill
+            // Header Row: Title & Account Selector Pill
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(
-                        color: AppTheme.emeraldGreen.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Icon(Icons.calendar_month_rounded, color: AppTheme.emeraldGreen, size: 16),
-                    ),
-                    const SizedBox(width: 8),
-                    const Text(
-                      'Schedule Payment',
-                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
-                    ),
-                  ],
+                Text(
+                  _isEditing ? 'Edit Schedule' : 'New Schedule',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 17,
+                    letterSpacing: -0.3,
+                    color: textPrimary,
+                  ),
                 ),
-
-                // Account Selector Chip
                 InkWell(
                   onTap: () => _showAccountSelectMenu(context, accounts),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(11),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
                     decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF161C2A) : const Color(0xFFF1F5F9),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
-                      ),
+                      color: secondarySurface,
+                      borderRadius: BorderRadius.circular(11),
+                      border: Border.all(color: borderColor),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Container(
-                          width: 8,
-                          height: 8,
+                          width: 7,
+                          height: 7,
                           decoration: BoxDecoration(
                             color: activeAccount.color,
                             shape: BoxShape.circle,
                           ),
                         ),
-                        const SizedBox(width: 6),
+                        const SizedBox(width: 7),
                         ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 85),
+                          constraints: const BoxConstraints(maxWidth: 110),
                           child: Text(
                             activeAccount.name,
-                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 11),
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 12,
+                              color: textPrimary,
+                            ),
                             overflow: TextOverflow.ellipsis,
                             maxLines: 1,
                           ),
                         ),
-                        const SizedBox(width: 2),
-                        const Icon(Icons.keyboard_arrow_down_rounded, size: 14, color: Colors.grey),
+                        const SizedBox(width: 3),
+                        Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          size: 15,
+                          color: textMuted,
+                        ),
                       ],
                     ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
 
-            // Frequency Segmented Toggle Bar (Full Width)
+            // Frequency Segmented Toggle Bar
             Container(
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF161C2A) : const Color(0xFFF1F5F9),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
-                ),
+                color: secondarySurface,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: borderColor),
               ),
               padding: const EdgeInsets.all(3),
               child: Row(
                 children: [
-                  Expanded(child: _buildFrequencyPill('One-Time', 'ONE_TIME', AppTheme.emeraldGreen)),
-                  Expanded(child: _buildFrequencyPill('Daily', 'DAILY', AppTheme.emeraldGreen)),
-                  Expanded(child: _buildFrequencyPill('Monthly', 'MONTHLY', AppTheme.emeraldGreen)),
-                  Expanded(child: _buildFrequencyPill('Annually', 'ANNUALLY', AppTheme.emeraldGreen)),
+                  Expanded(
+                    child: _buildFrequencyPill(
+                      'One-Time',
+                      'ONE_TIME',
+                      emerald,
+                      textMuted,
+                    ),
+                  ),
+                  Expanded(
+                    child: _buildFrequencyPill(
+                      'Daily',
+                      'DAILY',
+                      emerald,
+                      textMuted,
+                    ),
+                  ),
+                  Expanded(
+                    child: _buildFrequencyPill(
+                      'Monthly',
+                      'MONTHLY',
+                      emerald,
+                      textMuted,
+                    ),
+                  ),
+                  Expanded(
+                    child: _buildFrequencyPill(
+                      'Annually',
+                      'ANNUALLY',
+                      emerald,
+                      textMuted,
+                    ),
+                  ),
                 ],
               ),
             ),
             const SizedBox(height: 14),
 
-            // Hero Display: Big Amount
+            // Hero Display: Big Tabular Amount
             Center(
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -367,19 +403,20 @@ class _FastScheduleModalState extends ConsumerState<FastScheduleModal> {
                   Text(
                     symbol,
                     style: TextStyle(
-                      fontSize: 26,
+                      fontSize: 25,
                       fontWeight: FontWeight.w700,
-                      color: primaryColor,
+                      color: emerald,
                     ),
                   ),
                   const SizedBox(width: 4),
                   Text(
                     _amountStr,
                     style: TextStyle(
-                      fontSize: 38,
+                      fontSize: 36,
                       fontWeight: FontWeight.w900,
-                      color: isDark ? Colors.white : Colors.black87,
                       letterSpacing: -1.0,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                      color: textPrimary,
                     ),
                   ),
                 ],
@@ -391,41 +428,50 @@ class _FastScheduleModalState extends ConsumerState<FastScheduleModal> {
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                _buildIncrementChip('+10', 10),
+                _buildIncrementChip('+10', 10, secondarySurface, borderColor, textPrimary),
                 const SizedBox(width: 8),
-                _buildIncrementChip('+50', 50),
+                _buildIncrementChip('+50', 50, secondarySurface, borderColor, textPrimary),
                 const SizedBox(width: 8),
-                _buildIncrementChip('+100', 100),
+                _buildIncrementChip('+100', 100, secondarySurface, borderColor, textPrimary),
                 const SizedBox(width: 8),
-                _buildIncrementChip('+500', 500),
+                _buildIncrementChip('+500', 500, secondarySurface, borderColor, textPrimary),
               ],
             ),
             const SizedBox(height: 14),
 
-            // Title / Memo Input Field
+            // Schedule Title Input
             Container(
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF161C2A) : const Color(0xFFF8FAFC),
+                color: secondarySurface,
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
-                ),
+                border: Border.all(color: borderColor),
               ),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
               child: Row(
                 children: [
-                  const Icon(Icons.edit_note_rounded, size: 20, color: Colors.grey),
+                  Icon(Icons.edit_note_rounded, size: 19, color: textMuted),
                   const SizedBox(width: 10),
                   Expanded(
                     child: TextField(
                       controller: _titleController,
-                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13.5,
+                        color: textPrimary,
+                      ),
                       decoration: InputDecoration(
+                        filled: false,
                         hintText: _frequency == 'ONE_TIME'
-                            ? 'Payment title (e.g. Electric Bill, Ticket, Rent)...'
-                            : 'Recurring title (e.g. Netflix, Gym, Hosting)...',
-                        hintStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.normal, color: Colors.grey),
+                            ? 'Title (e.g. Electric Bill, Rent)...'
+                            : 'Title (e.g. Rent, Internet, Gym)...',
+                        hintStyle: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w500,
+                          color: textMuted,
+                        ),
                         border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
                         isDense: true,
                         contentPadding: const EdgeInsets.symmetric(vertical: 12),
                       ),
@@ -434,23 +480,32 @@ class _FastScheduleModalState extends ConsumerState<FastScheduleModal> {
                 ],
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
 
-            // Recurrence Timing & Options Bar
+            // Recurrence Timing & Automation Pills
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               physics: const BouncingScrollPhysics(),
               child: Row(
                 children: [
-                  // One-Time Specific Date Picker Pill
                   if (_frequency == 'ONE_TIME') ...[
-                    InkWell(
+                    _buildOptionPill(
+                      icon: Icons.event_rounded,
+                      label: DateFormat('dd MMM yyyy').format(_selectedOneTimeDate),
+                      isHighlighted: false,
+                      secondarySurface: secondarySurface,
+                      borderColor: borderColor,
+                      textPrimary: textPrimary,
+                      textMuted: textMuted,
+                      emerald: emerald,
                       onTap: () async {
                         HapticFeedback.selectionClick();
                         final now = DateTime.now();
                         final picked = await showDatePicker(
                           context: context,
-                          initialDate: _selectedOneTimeDate.isBefore(now) ? now : _selectedOneTimeDate,
+                          initialDate: _selectedOneTimeDate.isBefore(now)
+                              ? now
+                              : _selectedOneTimeDate,
                           firstDate: now,
                           lastDate: now.add(const Duration(days: 365 * 10)),
                         );
@@ -458,33 +513,47 @@ class _FastScheduleModalState extends ConsumerState<FastScheduleModal> {
                           setState(() => _selectedOneTimeDate = picked);
                         }
                       },
-                      borderRadius: BorderRadius.circular(10),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                        decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF161C2A) : const Color(0xFFF1F5F9),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.event_available_rounded, size: 14, color: AppTheme.emeraldGreen),
-                            const SizedBox(width: 6),
-                            Text(
-                              DateFormat('MMM dd, yyyy').format(_selectedOneTimeDate),
-                              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 11),
-                            ),
-                          ],
-                        ),
-                      ),
                     ),
                     const SizedBox(width: 8),
                   ],
-
-                  // Time Picker Pill
-                  InkWell(
+                  if (_frequency == 'MONTHLY') ...[
+                    _buildOptionPill(
+                      icon: Icons.calendar_today_rounded,
+                      label: 'Day $_selectedDayOfMonth',
+                      isHighlighted: false,
+                      secondarySurface: secondarySurface,
+                      borderColor: borderColor,
+                      textPrimary: textPrimary,
+                      textMuted: textMuted,
+                      emerald: emerald,
+                      onTap: () => _showDayOfMonthPicker(context),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                  if (_frequency == 'ANNUALLY') ...[
+                    _buildOptionPill(
+                      icon: Icons.event_repeat_rounded,
+                      label:
+                          '${DateFormat('MMM').format(DateTime(2026, _selectedMonthOfYear))} $_selectedDayOfYear',
+                      isHighlighted: false,
+                      secondarySurface: secondarySurface,
+                      borderColor: borderColor,
+                      textPrimary: textPrimary,
+                      textMuted: textMuted,
+                      emerald: emerald,
+                      onTap: () => _showAnnualDatePicker(context),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                  _buildOptionPill(
+                    icon: Icons.access_time_rounded,
+                    label: _selectedTime.format(context),
+                    isHighlighted: false,
+                    secondarySurface: secondarySurface,
+                    borderColor: borderColor,
+                    textPrimary: textPrimary,
+                    textMuted: textMuted,
+                    emerald: emerald,
                     onTap: () async {
                       HapticFeedback.selectionClick();
                       final picked = await showTimePicker(
@@ -495,233 +564,84 @@ class _FastScheduleModalState extends ConsumerState<FastScheduleModal> {
                         setState(() => _selectedTime = picked);
                       }
                     },
-                    borderRadius: BorderRadius.circular(10),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                      decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF161C2A) : const Color(0xFFF1F5F9),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.access_time_rounded, size: 14, color: AppTheme.emeraldGreen),
-                          const SizedBox(width: 6),
-                          Text(
-                            _selectedTime.format(context),
-                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 11),
-                          ),
-                        ],
-                      ),
-                    ),
                   ),
                   const SizedBox(width: 8),
-
-                  // Monthly Day Picker Pill
-                  if (_frequency == 'MONTHLY') ...[
-                    InkWell(
-                      onTap: () => _showDayOfMonthPicker(context),
-                      borderRadius: BorderRadius.circular(10),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                        decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF161C2A) : const Color(0xFFF1F5F9),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.calendar_today_rounded, size: 14, color: AppTheme.goldAccent),
-                            const SizedBox(width: 6),
-                            Text(
-                              'Day $_selectedDayOfMonth',
-                              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 11),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                  ],
-
-                  // Annual Month & Day Picker Pill
-                  if (_frequency == 'ANNUALLY') ...[
-                    InkWell(
-                      onTap: () => _showAnnualDatePicker(context),
-                      borderRadius: BorderRadius.circular(10),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                        decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF161C2A) : const Color(0xFFF1F5F9),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.event_repeat_rounded, size: 14, color: AppTheme.goldAccent),
-                            const SizedBox(width: 6),
-                            Text(
-                              '${DateFormat('MMM').format(DateTime(2026, _selectedMonthOfYear))} $_selectedDayOfYear',
-                              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 11),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                  ],
-
-                  // Auto-Deduct Pill Toggle
-                  InkWell(
+                  _buildOptionPill(
+                    icon: _isAutoDeduct
+                        ? Icons.bolt_rounded
+                        : Icons.touch_app_rounded,
+                    label: _isAutoDeduct ? 'Auto-Deduct' : 'Ask First',
+                    isHighlighted: _isAutoDeduct,
+                    secondarySurface: secondarySurface,
+                    borderColor: borderColor,
+                    textPrimary: textPrimary,
+                    textMuted: textMuted,
+                    emerald: emerald,
                     onTap: () {
                       HapticFeedback.selectionClick();
                       setState(() => _isAutoDeduct = !_isAutoDeduct);
                     },
-                    borderRadius: BorderRadius.circular(10),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                      decoration: BoxDecoration(
-                        color: _isAutoDeduct
-                            ? AppTheme.emeraldGreen.withValues(alpha: 0.15)
-                            : (isDark ? const Color(0xFF161C2A) : const Color(0xFFF1F5F9)),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: _isAutoDeduct
-                              ? AppTheme.emeraldGreen
-                              : (isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            _isAutoDeduct ? Icons.bolt_rounded : Icons.touch_app_rounded,
-                            size: 14,
-                            color: _isAutoDeduct ? AppTheme.emeraldGreen : Colors.grey,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            _isAutoDeduct ? 'Auto-Deduct' : 'Prompt / Ask',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 11,
-                              color: _isAutoDeduct ? AppTheme.emeraldGreen : Colors.grey,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
                   ),
                   const SizedBox(width: 8),
-
-                  // Notify Pill Toggle
-                  InkWell(
+                  _buildOptionPill(
+                    icon: _notifyOnDeduct
+                        ? Icons.notifications_active_outlined
+                        : Icons.notifications_off_outlined,
+                    label: _notifyOnDeduct ? 'Notify' : 'Muted',
+                    isHighlighted: _notifyOnDeduct,
+                    secondarySurface: secondarySurface,
+                    borderColor: borderColor,
+                    textPrimary: textPrimary,
+                    textMuted: textMuted,
+                    emerald: emerald,
                     onTap: () {
                       HapticFeedback.selectionClick();
                       setState(() => _notifyOnDeduct = !_notifyOnDeduct);
                     },
-                    borderRadius: BorderRadius.circular(10),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                      decoration: BoxDecoration(
-                        color: _notifyOnDeduct
-                            ? AppTheme.purpleAccent.withValues(alpha: 0.15)
-                            : (isDark ? const Color(0xFF161C2A) : const Color(0xFFF1F5F9)),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: _notifyOnDeduct
-                              ? AppTheme.purpleAccent
-                              : (isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            _notifyOnDeduct ? Icons.notifications_active_rounded : Icons.notifications_off_rounded,
-                            size: 14,
-                            color: _notifyOnDeduct ? AppTheme.purpleAccent : Colors.grey,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            _notifyOnDeduct ? 'Notify' : 'Mute',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 11,
-                              color: _notifyOnDeduct ? AppTheme.purpleAccent : Colors.grey,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
 
             // Category Selection Header
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'EXPENSE CATEGORY',
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1.2,
-                        color: Colors.grey.shade500,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-                      decoration: BoxDecoration(
-                        color: activeCategory.isEssential
-                            ? AppTheme.emeraldGreen.withValues(alpha: 0.12)
-                            : AppTheme.purpleAccent.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        activeCategory.isEssential ? 'MANDATORY (NEED)' : 'OPTIONAL (WANT)',
-                        style: TextStyle(
-                          fontSize: 8,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.3,
-                          color: activeCategory.isEssential ? AppTheme.emeraldGreen : AppTheme.purpleAccent,
-                        ),
-                      ),
-                    ),
-                  ],
+                Text(
+                  'CATEGORY',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.8,
+                    color: textMuted,
+                  ),
                 ),
                 InkWell(
-                  onTap: () => _showCategorySelectMenu(context, sortedCategories),
+                  onTap: () =>
+                      _showCategorySelectMenu(context, sortedCategories),
                   borderRadius: BorderRadius.circular(8),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 2,
+                    ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          'View All (${sortedCategories.length})',
+                          'All Categories (${sortedCategories.length})',
                           style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            color: isDark ? AppTheme.neonBlue : const Color(0xFF0284C7),
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: emerald,
                           ),
                         ),
                         const SizedBox(width: 2),
                         Icon(
                           Icons.keyboard_arrow_down_rounded,
                           size: 14,
-                          color: isDark ? AppTheme.neonBlue : const Color(0xFF0284C7),
+                          color: emerald,
                         ),
                       ],
                     ),
@@ -731,9 +651,9 @@ class _FastScheduleModalState extends ConsumerState<FastScheduleModal> {
             ),
             const SizedBox(height: 8),
 
-            // Sleek Horizontal Category Carousel
+            // Horizontal Category Carousel
             SizedBox(
-              height: 44,
+              height: 42,
               child: ListView.builder(
                 scrollDirection: Axis.horizontal,
                 physics: const BouncingScrollPhysics(),
@@ -743,75 +663,49 @@ class _FastScheduleModalState extends ConsumerState<FastScheduleModal> {
                   final isSelected = _selectedCategoryId == cat.id;
 
                   return Padding(
-                    padding: const EdgeInsets.only(right: 8.0),
+                    padding: const EdgeInsets.only(right: 8),
                     child: InkWell(
                       onTap: () {
                         HapticFeedback.selectionClick();
-                        setState(() {
-                          _selectedCategoryId = cat.id;
-                        });
+                        setState(() => _selectedCategoryId = cat.id);
                       },
-                      onDoubleTap: () {
-                        setState(() {
-                          _selectedCategoryId = cat.id;
-                        });
-                        _submitSchedule(cat, activeAccount);
-                      },
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(12),
                       child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 150),
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        duration: const Duration(milliseconds: 140),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
                         decoration: BoxDecoration(
                           color: isSelected
-                              ? cat.color.withValues(alpha: 0.2)
-                              : (isDark ? const Color(0xFF161C2A) : const Color(0xFFF1F5F9)),
-                          borderRadius: BorderRadius.circular(14),
+                              ? emerald.withValues(alpha: 0.14)
+                              : secondarySurface,
+                          borderRadius: BorderRadius.circular(12),
                           border: Border.all(
                             color: isSelected
-                                ? cat.color
-                                : (isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
-                            width: isSelected ? 2.0 : 1.0,
+                                ? emerald.withValues(alpha: 0.65)
+                                : borderColor,
                           ),
-                          boxShadow: isSelected
-                              ? [
-                                  BoxShadow(
-                                    color: cat.color.withValues(alpha: 0.3),
-                                    blurRadius: 8,
-                                    offset: const Offset(0, 2),
-                                  )
-                                ]
-                              : null,
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Container(
-                              padding: const EdgeInsets.all(4),
-                              decoration: BoxDecoration(
-                                color: cat.color.withValues(alpha: 0.15),
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(cat.icon, color: cat.color, size: 14),
+                            Icon(
+                              cat.icon,
+                              size: 15,
+                              color: isSelected ? emerald : textMuted,
                             ),
-                            const SizedBox(width: 8),
+                            const SizedBox(width: 7),
                             Text(
                               cat.name,
                               style: TextStyle(
-                                fontWeight: isSelected ? FontWeight.w900 : FontWeight.w700,
-                                fontSize: 11.5,
-                                color: isSelected
-                                    ? (isDark ? Colors.white : Colors.black87)
-                                    : (isDark ? Colors.grey[300] : Colors.grey[700]),
+                                fontWeight: isSelected
+                                    ? FontWeight.w700
+                                    : FontWeight.w600,
+                                fontSize: 12,
+                                color: isSelected ? textPrimary : textMuted,
                               ),
                             ),
-                            if (cat.isDefault) ...[
-                              const SizedBox(width: 5),
-                              const Icon(Icons.star_rounded, size: 12, color: AppTheme.goldAccent),
-                            ],
-                            if (cat.isSystem) ...[
-                              const SizedBox(width: 5),
-                              const Icon(Icons.lock_outline_rounded, size: 11, color: Colors.blueGrey),
-                            ],
                           ],
                         ),
                       ),
@@ -823,38 +717,31 @@ class _FastScheduleModalState extends ConsumerState<FastScheduleModal> {
             const SizedBox(height: 12),
 
             // Custom Tactical Keypad
-            _buildNumpadGrid(isDark),
-            const SizedBox(height: 14),
+            _buildNumpadGrid(secondarySurface, borderColor, textPrimary),
+            const SizedBox(height: 12),
 
-            // Prominent Action Button: Save Schedule
+            // Primary CTA Button
             ElevatedButton.icon(
               onPressed: () => _submitSchedule(activeCategory, activeAccount),
-              icon: const Icon(Icons.check_circle_rounded, size: 20),
+              icon: const Icon(Icons.check_circle_rounded, size: 19),
               label: Text(
-                widget.existing != null
+                _isEditing
                     ? 'Update Schedule • $symbol$_amountStr'
-                    : (_frequency == 'ONE_TIME'
-                        ? 'Schedule One-Time • $symbol$_amountStr'
-                        : (_frequency == 'DAILY'
-                            ? 'Save Daily Schedule • $symbol$_amountStr'
-                            : (_frequency == 'MONTHLY'
-                                ? 'Save Monthly Schedule • $symbol$_amountStr'
-                                : 'Save Annual Schedule • $symbol$_amountStr'))),
+                    : 'Save Schedule • $symbol$_amountStr',
                 style: const TextStyle(
-                  fontWeight: FontWeight.w900,
-                  fontSize: 15,
-                  letterSpacing: 0.5,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 14.5,
+                  letterSpacing: 0.2,
                 ),
               ),
               style: ElevatedButton.styleFrom(
-                backgroundColor: primaryColor,
+                backgroundColor: emerald,
                 foregroundColor: Colors.white,
-                minimumSize: const Size(double.infinity, 50),
+                elevation: 0,
+                minimumSize: const Size(double.infinity, 52),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
                 ),
-                elevation: 4,
-                shadowColor: primaryColor.withValues(alpha: 0.4),
               ),
             ),
           ],
@@ -863,22 +750,25 @@ class _FastScheduleModalState extends ConsumerState<FastScheduleModal> {
     );
   }
 
-  Widget _buildFrequencyPill(String label, String value, Color color) {
+  Widget _buildFrequencyPill(
+    String label,
+    String value,
+    Color activeColor,
+    Color textMuted,
+  ) {
     final isSelected = _frequency == value;
     return GestureDetector(
       onTap: () {
         HapticFeedback.selectionClick();
-        setState(() {
-          _frequency = value;
-        });
+        setState(() => _frequency = value);
       },
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
+        duration: const Duration(milliseconds: 140),
         alignment: Alignment.center,
-        padding: const EdgeInsets.symmetric(vertical: 7),
+        padding: const EdgeInsets.symmetric(vertical: 8),
         decoration: BoxDecoration(
-          color: isSelected ? color : Colors.transparent,
-          borderRadius: BorderRadius.circular(10),
+          color: isSelected ? activeColor : Colors.transparent,
+          borderRadius: BorderRadius.circular(11),
         ),
         child: Text(
           label,
@@ -886,39 +776,98 @@ class _FastScheduleModalState extends ConsumerState<FastScheduleModal> {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            color: isSelected ? Colors.white : Colors.grey,
+            color: isSelected ? Colors.white : textMuted,
             fontWeight: FontWeight.w800,
-            fontSize: 11,
+            fontSize: 11.5,
           ),
         ),
       ),
     );
   }
 
-  Widget _buildIncrementChip(String label, double amount) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+  Widget _buildIncrementChip(
+    String label,
+    double amount,
+    Color secondarySurface,
+    Color borderColor,
+    Color textPrimary,
+  ) {
     return InkWell(
       onTap: () => _addQuickAmount(amount),
       borderRadius: BorderRadius.circular(10),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF161C2A) : const Color(0xFFF1F5F9),
+          color: secondarySurface,
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
-          ),
+          border: Border.all(color: borderColor),
         ),
         child: Text(
           label,
-          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 11),
+          style: TextStyle(
+            fontWeight: FontWeight.w700,
+            fontSize: 11.5,
+            color: textPrimary,
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildNumpadGrid(bool isDark) {
-    final keys = [
+  Widget _buildOptionPill({
+    required IconData icon,
+    required String label,
+    required bool isHighlighted,
+    required Color secondarySurface,
+    required Color borderColor,
+    required Color textPrimary,
+    required Color textMuted,
+    required Color emerald,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        decoration: BoxDecoration(
+          color: isHighlighted
+              ? emerald.withValues(alpha: 0.14)
+              : secondarySurface,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: isHighlighted ? emerald.withValues(alpha: 0.55) : borderColor,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 14,
+              color: isHighlighted ? emerald : textMuted,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                fontSize: 11.5,
+                color: isHighlighted ? emerald : textPrimary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildNumpadGrid(
+    Color secondarySurface,
+    Color borderColor,
+    Color textPrimary,
+  ) {
+    const keys = [
       ['1', '2', '3'],
       ['4', '5', '6'],
       ['7', '8', '9'],
@@ -928,32 +877,35 @@ class _FastScheduleModalState extends ConsumerState<FastScheduleModal> {
     return Column(
       children: keys.map((row) {
         return Padding(
-          padding: const EdgeInsets.only(bottom: 5.0),
+          padding: const EdgeInsets.only(bottom: 5),
           child: Row(
             children: row.map((key) {
               return Expanded(
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 3.0),
+                  padding: const EdgeInsets.symmetric(horizontal: 3),
                   child: InkWell(
                     onTap: () => _onKeypadTap(key),
                     borderRadius: BorderRadius.circular(12),
                     child: Container(
-                      height: 44,
+                      height: 43,
                       decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF161C2A) : const Color(0xFFF8FAFC),
+                        color: secondarySurface,
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
-                        ),
+                        border: Border.all(color: borderColor),
                       ),
                       alignment: Alignment.center,
                       child: key == '<'
-                          ? const Icon(Icons.backspace_outlined, size: 18)
+                          ? Icon(
+                              Icons.backspace_outlined,
+                              size: 18,
+                              color: textPrimary,
+                            )
                           : Text(
                               key,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 17,
                                 fontWeight: FontWeight.w800,
+                                color: textPrimary,
                               ),
                             ),
                     ),
@@ -969,6 +921,11 @@ class _FastScheduleModalState extends ConsumerState<FastScheduleModal> {
 
   void _showDayOfMonthPicker(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final emerald = isDark ? const Color(0xFF10B981) : const Color(0xFF059669);
+    final textPrimary =
+        isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
+    final secondarySurface = AppModalSheet.secondarySurfaceColor(isDark);
+
     showAppModalSheet<void>(
       context: context,
       builder: (ctx) => AppModalSheet(
@@ -978,8 +935,15 @@ class _FastScheduleModalState extends ConsumerState<FastScheduleModal> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Select Day of Month', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
-            const SizedBox(height: 16),
+            Text(
+              'Select Day of Month',
+              style: TextStyle(
+                fontWeight: FontWeight.w800,
+                fontSize: 16,
+                color: textPrimary,
+              ),
+            ),
+            const SizedBox(height: 14),
             Flexible(
               child: GridView.builder(
                 shrinkWrap: true,
@@ -1002,7 +966,7 @@ class _FastScheduleModalState extends ConsumerState<FastScheduleModal> {
                     borderRadius: BorderRadius.circular(10),
                     child: Container(
                       decoration: BoxDecoration(
-                        color: isSel ? AppTheme.emeraldGreen : (isDark ? const Color(0xFF161C2A) : const Color(0xFFF1F5F9)),
+                        color: isSel ? emerald : secondarySurface,
                         borderRadius: BorderRadius.circular(10),
                       ),
                       alignment: Alignment.center,
@@ -1011,7 +975,8 @@ class _FastScheduleModalState extends ConsumerState<FastScheduleModal> {
                         style: TextStyle(
                           fontWeight: FontWeight.w800,
                           fontSize: 13,
-                          color: isSel ? Colors.white : (isDark ? Colors.white : Colors.black87),
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                          color: isSel ? Colors.white : textPrimary,
                         ),
                       ),
                     ),
@@ -1027,6 +992,13 @@ class _FastScheduleModalState extends ConsumerState<FastScheduleModal> {
 
   void _showAnnualDatePicker(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final emerald = isDark ? const Color(0xFF10B981) : const Color(0xFF059669);
+    final textPrimary =
+        isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
+    final textMuted =
+        isDark ? const Color(0xFF8B949E) : const Color(0xFF64748B);
+    final secondarySurface = AppModalSheet.secondarySurfaceColor(isDark);
+
     showAppModalSheet<void>(
       context: context,
       builder: (ctx) => StatefulBuilder(
@@ -1037,9 +1009,15 @@ class _FastScheduleModalState extends ConsumerState<FastScheduleModal> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Select Month & Day', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+              Text(
+                'Select Month & Day',
+                style: TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 16,
+                  color: textPrimary,
+                ),
+              ),
               const SizedBox(height: 12),
-              // Month Pills
               SizedBox(
                 height: 36,
                 child: ListView.builder(
@@ -1049,26 +1027,30 @@ class _FastScheduleModalState extends ConsumerState<FastScheduleModal> {
                     final m = i + 1;
                     final isSel = _selectedMonthOfYear == m;
                     return Padding(
-                      padding: const EdgeInsets.only(right: 6.0),
+                      padding: const EdgeInsets.only(right: 6),
                       child: InkWell(
                         onTap: () {
+                          HapticFeedback.selectionClick();
                           setPickerState(() => _selectedMonthOfYear = m);
                           setState(() => _selectedMonthOfYear = m);
                         },
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(9),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 11,
+                            vertical: 6,
+                          ),
                           decoration: BoxDecoration(
-                            color: isSel ? AppTheme.emeraldGreen : (isDark ? const Color(0xFF161C2A) : const Color(0xFFF1F5F9)),
-                            borderRadius: BorderRadius.circular(8),
+                            color: isSel ? emerald : secondarySurface,
+                            borderRadius: BorderRadius.circular(9),
                           ),
                           alignment: Alignment.center,
                           child: Text(
                             DateFormat('MMM').format(DateTime(2026, m)),
                             style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
-                              color: isSel ? Colors.white : (isDark ? Colors.grey[300] : Colors.grey[700]),
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: isSel ? Colors.white : textMuted,
                             ),
                           ),
                         ),
@@ -1078,7 +1060,6 @@ class _FastScheduleModalState extends ConsumerState<FastScheduleModal> {
                 ),
               ),
               const SizedBox(height: 14),
-              // Days Grid
               Flexible(
                 child: GridView.builder(
                   shrinkWrap: true,
@@ -1101,7 +1082,7 @@ class _FastScheduleModalState extends ConsumerState<FastScheduleModal> {
                       borderRadius: BorderRadius.circular(10),
                       child: Container(
                         decoration: BoxDecoration(
-                          color: isSel ? AppTheme.emeraldGreen : (isDark ? const Color(0xFF161C2A) : const Color(0xFFF1F5F9)),
+                          color: isSel ? emerald : secondarySurface,
                           borderRadius: BorderRadius.circular(10),
                         ),
                         alignment: Alignment.center,
@@ -1110,7 +1091,8 @@ class _FastScheduleModalState extends ConsumerState<FastScheduleModal> {
                           style: TextStyle(
                             fontWeight: FontWeight.w800,
                             fontSize: 13,
-                            color: isSel ? Colors.white : (isDark ? Colors.white : Colors.black87),
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                            color: isSel ? Colors.white : textPrimary,
                           ),
                         ),
                       ),
@@ -1130,253 +1112,212 @@ class _FastScheduleModalState extends ConsumerState<FastScheduleModal> {
       ..sort((a, b) => (b.isDefault ? 1 : 0).compareTo(a.isDefault ? 1 : 0));
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final emerald = isDark ? const Color(0xFF10B981) : const Color(0xFF059669);
+    final textPrimary =
+        isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
+    final textMuted =
+        isDark ? const Color(0xFF8B949E) : const Color(0xFF64748B);
 
     showAppModalSheet<void>(
       context: context,
-      builder: (ctx) {
-        return AppModalSheet(
-          maxHeightFactor: 0.68,
-          includeKeyboardInset: false,
-          padding: EdgeInsets.fromLTRB(
-            0,
-            12,
-            0,
-            MediaQuery.viewPaddingOf(ctx).bottom + 12,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 12, 10),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      'Select Pay-From Account',
-                      style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
+      builder: (ctx) => AppModalSheet(
+        maxHeightFactor: 0.65,
+        includeKeyboardInset: false,
+        padding: EdgeInsets.fromLTRB(
+          0,
+          12,
+          0,
+          MediaQuery.viewPaddingOf(ctx).bottom + 12,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 12, 10),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Select Pay-From Account',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 16,
+                      color: textPrimary,
                     ),
-                    IconButton(
-                      icon: const Icon(Icons.close_rounded, size: 20),
-                      onPressed: () => Navigator.pop(ctx),
-                      visualDensity: VisualDensity.compact,
-                    ),
-                  ],
-                ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close_rounded, size: 20),
+                    onPressed: () => Navigator.pop(ctx),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ],
               ),
-              const Divider(height: 1),
-              Flexible(
-                child: Material(
-                  type: MaterialType.transparency,
-                  child: ListView.separated(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    shrinkWrap: true,
-                    physics: const BouncingScrollPhysics(),
-                    itemCount: sortedAccounts.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 4),
-                    itemBuilder: (context, index) {
-                      final acc = sortedAccounts[index];
-                      final isSelected = acc.id == _selectedAccountId;
-                      return ListTile(
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      tileColor: isSelected ? (isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)) : null,
+            ),
+            Divider(height: 1, color: AppModalSheet.borderColor(isDark)),
+            Flexible(
+              child: Material(
+                type: MaterialType.transparency,
+                child: ListView.separated(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                  shrinkWrap: true,
+                  physics: const BouncingScrollPhysics(),
+                  itemCount: sortedAccounts.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 4),
+                  itemBuilder: (context, index) {
+                    final acc = sortedAccounts[index];
+                    final isSelected = acc.id == _selectedAccountId;
+                    return ListTile(
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      tileColor: isSelected
+                          ? AppModalSheet.secondarySurfaceColor(isDark)
+                          : null,
                       leading: Container(
-                        width: 14,
-                        height: 14,
-                        decoration: BoxDecoration(color: acc.color, shape: BoxShape.circle),
+                        width: 12,
+                        height: 12,
+                        decoration: BoxDecoration(
+                          color: acc.color,
+                          shape: BoxShape.circle,
+                        ),
                       ),
-                      title: Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              acc.name,
-                              style: TextStyle(
-                                fontWeight: isSelected ? FontWeight.w900 : FontWeight.w700,
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          if (acc.isDefault) ...[
-                            const SizedBox(width: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: AppTheme.goldAccent.withValues(alpha: 0.15),
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: const Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(Icons.star_rounded, size: 11, color: AppTheme.goldAccent),
-                                  SizedBox(width: 2),
-                                  Text(
-                                    'DEFAULT',
-                                    style: TextStyle(fontSize: 8, fontWeight: FontWeight.w800, color: AppTheme.goldAccent),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ],
+                      title: Text(
+                        acc.name,
+                        style: TextStyle(
+                          fontWeight:
+                              isSelected ? FontWeight.w800 : FontWeight.w600,
+                          color: textPrimary,
+                        ),
                       ),
-                      subtitle: Text(acc.type.toUpperCase(), style: const TextStyle(fontSize: 10, color: Colors.grey)),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            acc.balance.toStringAsFixed(2),
-                            style: const TextStyle(fontWeight: FontWeight.w800),
-                          ),
-                          if (isSelected) ...[
-                            const SizedBox(width: 8),
-                            const Icon(Icons.check_rounded, size: 18, color: AppTheme.emeraldGreen),
-                          ],
-                        ],
+                      subtitle: Text(
+                        acc.type.toUpperCase(),
+                        style: TextStyle(fontSize: 10.5, color: textMuted),
                       ),
+                      trailing: isSelected
+                          ? Icon(Icons.check_rounded, size: 18, color: emerald)
+                          : null,
                       onTap: () {
+                        HapticFeedback.selectionClick();
                         setState(() => _selectedAccountId = acc.id);
                         Navigator.pop(ctx);
                       },
                     );
                   },
-                  ),
                 ),
               ),
-              const SizedBox(height: 8),
-            ],
-          ),
-        );
-      },
+            ),
+          ],
+        ),
+      ),
     );
   }
 
-  void _showCategorySelectMenu(BuildContext context, List<AppCategory> categories) {
+  void _showCategorySelectMenu(
+    BuildContext context,
+    List<AppCategory> categories,
+  ) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final emerald = isDark ? const Color(0xFF10B981) : const Color(0xFF059669);
+    final textPrimary =
+        isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
 
     showAppModalSheet<void>(
       context: context,
-      builder: (ctx) {
-        return AppModalSheet(
-          maxHeightFactor: 0.68,
-          includeKeyboardInset: false,
-          padding: EdgeInsets.fromLTRB(
-            0,
-            12,
-            0,
-            MediaQuery.viewPaddingOf(ctx).bottom + 12,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 12, 10),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      'Select Expense Category',
-                      style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
+      builder: (ctx) => AppModalSheet(
+        maxHeightFactor: 0.65,
+        includeKeyboardInset: false,
+        padding: EdgeInsets.fromLTRB(
+          0,
+          12,
+          0,
+          MediaQuery.viewPaddingOf(ctx).bottom + 12,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 12, 10),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Select Category',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 16,
+                      color: textPrimary,
                     ),
-                    IconButton(
-                      icon: const Icon(Icons.close_rounded, size: 20),
-                      onPressed: () => Navigator.pop(ctx),
-                      visualDensity: VisualDensity.compact,
-                    ),
-                  ],
-                ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close_rounded, size: 20),
+                    onPressed: () => Navigator.pop(ctx),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ],
               ),
-              const Divider(height: 1),
-              Flexible(
-                child: Material(
-                  type: MaterialType.transparency,
-                  child: ListView.separated(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    shrinkWrap: true,
-                    physics: const BouncingScrollPhysics(),
-                    itemCount: categories.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 4),
-                    itemBuilder: (context, index) {
-                      final cat = categories[index];
-                      final isSelected = cat.id == _selectedCategoryId;
-                      return ListTile(
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      tileColor: isSelected ? (isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)) : null,
+            ),
+            Divider(height: 1, color: AppModalSheet.borderColor(isDark)),
+            Flexible(
+              child: Material(
+                type: MaterialType.transparency,
+                child: ListView.separated(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                  shrinkWrap: true,
+                  physics: const BouncingScrollPhysics(),
+                  itemCount: categories.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 4),
+                  itemBuilder: (context, index) {
+                    final cat = categories[index];
+                    final isSelected = cat.id == _selectedCategoryId;
+                    return ListTile(
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      tileColor: isSelected
+                          ? AppModalSheet.secondarySurfaceColor(isDark)
+                          : null,
                       leading: Container(
-                        padding: const EdgeInsets.all(8),
+                        width: 36,
+                        height: 36,
                         decoration: BoxDecoration(
-                          color: cat.color.withValues(alpha: 0.15),
+                          color: AppModalSheet.secondarySurfaceColor(isDark),
                           borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Icon(cat.icon, color: cat.color, size: 20),
-                      ),
-                      title: Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              cat.name,
-                              style: TextStyle(
-                                fontWeight: isSelected ? FontWeight.w900 : FontWeight.w700,
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                          border: Border.all(
+                            color: AppModalSheet.borderColor(isDark),
                           ),
-                          if (cat.isDefault) ...[
-                            const SizedBox(width: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: AppTheme.goldAccent.withValues(alpha: 0.15),
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: const Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(Icons.star_rounded, size: 11, color: AppTheme.goldAccent),
-                                  SizedBox(width: 2),
-                                  Text(
-                                    'DEFAULT',
-                                    style: TextStyle(fontSize: 8, fontWeight: FontWeight.w800, color: AppTheme.goldAccent),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                          if (cat.isSystem) ...[
-                            const SizedBox(width: 6),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: Colors.blueGrey.withValues(alpha: 0.15),
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: const Text(
-                                'SYSTEM',
-                                style: TextStyle(fontSize: 8, fontWeight: FontWeight.w800, color: Colors.blueGrey),
-                              ),
-                            ),
-                          ],
-                        ],
+                        ),
+                        child: Icon(cat.icon, size: 18, color: textPrimary),
                       ),
-                      subtitle: Text(
-                        cat.isEssential ? 'Mandatory Need' : 'Discretionary Want',
-                        style: const TextStyle(fontSize: 10, color: Colors.grey),
+                      title: Text(
+                        cat.name,
+                        style: TextStyle(
+                          fontWeight:
+                              isSelected ? FontWeight.w800 : FontWeight.w600,
+                          color: textPrimary,
+                        ),
                       ),
                       trailing: isSelected
-                          ? const Icon(Icons.check_circle_rounded, size: 20, color: AppTheme.emeraldGreen)
+                          ? Icon(Icons.check_rounded, size: 18, color: emerald)
                           : null,
                       onTap: () {
+                        HapticFeedback.selectionClick();
                         setState(() => _selectedCategoryId = cat.id);
                         Navigator.pop(ctx);
                       },
                     );
                   },
-                  ),
                 ),
               ),
-              const SizedBox(height: 8),
-            ],
-          ),
-        );
-      },
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
