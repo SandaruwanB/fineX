@@ -719,17 +719,6 @@ class _CategoriesPageState extends ConsumerState<CategoriesPage> {
     final wantsCategories =
         expenseCategories.where((c) => !c.isEssential).toList();
 
-    double totalBudget = 0.0;
-    double totalBudgetedSpent = 0.0;
-    for (final cat in expenseCategories) {
-      if (cat.budget > 0) {
-        totalBudget += cat.budget;
-        totalBudgetedSpent += (monthSpendByCat[cat.id] ?? 0.0);
-      }
-    }
-    final double overallRatio =
-        totalBudget > 0 ? (totalBudgetedSpent / totalBudget).clamp(0.0, 1.0) : 0.0;
-
     final bottomClearance = MediaQuery.viewPaddingOf(context).bottom + 108;
 
     return PopScope(
@@ -828,87 +817,6 @@ class _CategoriesPageState extends ConsumerState<CategoriesPage> {
                     ],
                   ),
                 ),
-
-                // Compact Monthly Budget Strip (Only on Expenses when budgets exist)
-                if (_selectedType == 'EXPENSE' && totalBudget > 0) ...[
-                  const SizedBox(height: 12),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 11,
-                    ),
-                    decoration: BoxDecoration(
-                      color: cardColor,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: borderColor),
-                    ),
-                    child: Column(
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              'Monthly Budget',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: textMuted,
-                              ),
-                            ),
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                CurrencyDisplay(
-                                  amount: totalBudgetedSpent,
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w800,
-                                    color: _budgetBarColor(
-                                      totalBudgetedSpent / totalBudget,
-                                      emerald,
-                                    ),
-                                  ),
-                                ),
-                                Text(
-                                  ' / ',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: textMuted,
-                                  ),
-                                ),
-                                CurrencyDisplay(
-                                  amount: totalBudget,
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w700,
-                                    color: textPrimary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(99),
-                          child: LinearProgressIndicator(
-                            value: overallRatio,
-                            minHeight: 4,
-                            backgroundColor: isDark
-                                ? Colors.white.withValues(alpha: 0.06)
-                                : const Color(0xFFE2E8F0),
-                            valueColor: AlwaysStoppedAnimation<Color>(
-                              _budgetBarColor(
-                                totalBudgetedSpent / totalBudget,
-                                emerald,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
                 const SizedBox(height: 18),
 
                 // Grouped Category Cards
