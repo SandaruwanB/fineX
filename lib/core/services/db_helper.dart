@@ -818,7 +818,7 @@ class DbHelper {
 
   // --- Backup & Restore Helpers ---
 
-  static Future<Map<String, List<Map<String, dynamic>>>> exportAllData() async {
+  static Future<Map<String, dynamic>> exportAllData() async {
     final db = await database;
     final accounts = await db.query('accounts');
     final categories = await db.query('categories');
@@ -828,6 +828,8 @@ class DbHelper {
     final pendingPaymentActions = await db.query('pending_payment_actions');
 
     return {
+      'schema_version': 9,
+      'exported_at': DateTime.now().toIso8601String(),
       'accounts': accounts,
       'categories': categories,
       'transactions': transactions,
@@ -837,12 +839,64 @@ class DbHelper {
     };
   }
 
+  static Future<Set<String>> _getTableColumns(
+    DatabaseExecutor db,
+    String table,
+  ) async {
+    final info = await db.rawQuery('PRAGMA table_info($table)');
+    return info.map((row) => row['name'] as String).toSet();
+  }
+
+  static Map<String, dynamic> _filterRowColumns(
+    Map<String, dynamic> row,
+    Set<String> validColumns,
+  ) {
+    final filtered = <String, dynamic>{};
+    for (final entry in row.entries) {
+      if (validColumns.contains(entry.key)) {
+        filtered[entry.key] = entry.value;
+      }
+    }
+    return filtered;
+  }
+
   static Future<void> restoreAllData(Map<String, dynamic> data) async {
+    const tableOrder = [
+      'accounts',
+      'categories',
+      'transactions',
+      'transaction_splits',
+      'scheduled_payments',
+      'pending_payment_actions',
+    ];
+
+    // Pre-wipe validation: ensure archive actually contains valid fineX table lists
+    final hasCoreTable = data['accounts'] is List ||
+        data['categories'] is List ||
+        data['transactions'] is List;
+    if (!hasCoreTable) {
+      throw const FormatException(
+        'Invalid backup archive: missing core vault tables.',
+      );
+    }
+    for (final table in tableOrder) {
+      final raw = data[table];
+      if (raw != null && raw is! List) {
+        throw FormatException('Invalid backup archive: "$table" is malformed.');
+      }
+    }
+
     final db = await database;
 
     await db.execute('PRAGMA foreign_keys = OFF');
     try {
       await db.transaction((txn) async {
+        // Cache live column schemas so backups from older/newer versions never fail
+        final columnsByTable = <String, Set<String>>{};
+        for (final table in tableOrder) {
+          columnsByTable[table] = await _getTableColumns(txn, table);
+        }
+
         await txn.delete('pending_payment_actions');
         await txn.delete('scheduled_payments');
         await txn.delete('transaction_splits');
@@ -850,67 +904,20 @@ class DbHelper {
         await txn.delete('categories');
         await txn.delete('accounts');
 
-        final accounts = data['accounts'] as List<dynamic>?;
-        if (accounts != null) {
-          for (var acc in accounts) {
-            await txn.insert(
-              'accounts',
-              Map<String, dynamic>.from(acc),
-              conflictAlgorithm: ConflictAlgorithm.replace,
+        for (final table in tableOrder) {
+          final rows = data[table] as List<dynamic>?;
+          if (rows == null) continue;
+          final validCols = columnsByTable[table]!;
+          for (final item in rows) {
+            if (item is! Map) continue;
+            final filtered = _filterRowColumns(
+              Map<String, dynamic>.from(item),
+              validCols,
             );
-          }
-        }
-
-        final categories = data['categories'] as List<dynamic>?;
-        if (categories != null) {
-          for (var cat in categories) {
+            if (filtered.isEmpty) continue;
             await txn.insert(
-              'categories',
-              Map<String, dynamic>.from(cat),
-              conflictAlgorithm: ConflictAlgorithm.replace,
-            );
-          }
-        }
-
-        final transactions = data['transactions'] as List<dynamic>?;
-        if (transactions != null) {
-          for (var tx in transactions) {
-            await txn.insert(
-              'transactions',
-              Map<String, dynamic>.from(tx),
-              conflictAlgorithm: ConflictAlgorithm.replace,
-            );
-          }
-        }
-
-        final transactionSplits = data['transaction_splits'] as List<dynamic>?;
-        if (transactionSplits != null) {
-          for (var split in transactionSplits) {
-            await txn.insert(
-              'transaction_splits',
-              Map<String, dynamic>.from(split),
-              conflictAlgorithm: ConflictAlgorithm.replace,
-            );
-          }
-        }
-
-        final scheduledPayments = data['scheduled_payments'] as List<dynamic>?;
-        if (scheduledPayments != null) {
-          for (var sched in scheduledPayments) {
-            await txn.insert(
-              'scheduled_payments',
-              Map<String, dynamic>.from(sched),
-              conflictAlgorithm: ConflictAlgorithm.replace,
-            );
-          }
-        }
-
-        final pendingPaymentActions = data['pending_payment_actions'] as List<dynamic>?;
-        if (pendingPaymentActions != null) {
-          for (var action in pendingPaymentActions) {
-            await txn.insert(
-              'pending_payment_actions',
-              Map<String, dynamic>.from(action),
+              table,
+              filtered,
               conflictAlgorithm: ConflictAlgorithm.replace,
             );
           }
