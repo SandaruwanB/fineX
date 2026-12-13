@@ -31,7 +31,7 @@ void callbackDispatcher() {
           );
 
           if (canAutoDeduct) {
-            final txId = DateTime.now().millisecondsSinceEpoch.toString();
+            final txId = 'sched_${schedule.id}_${DateTime.now().microsecondsSinceEpoch}';
             final txMap = {
               'id': txId,
               'flow_direction': 'OUTFLOW',
@@ -69,7 +69,7 @@ void callbackDispatcher() {
               );
             }
           } else {
-            final actionId = 'action_${schedule.id}_${now.millisecondsSinceEpoch}';
+            final actionId = 'action_${schedule.id}_${DateTime.now().microsecondsSinceEpoch}';
             final actionMap = {
               'id': actionId,
               'schedule_id': schedule.id,
@@ -107,6 +107,9 @@ void callbackDispatcher() {
       return true;
     } catch (_) {
       return false;
+    } finally {
+      // Always release the SQLCipher handle so the foreground app never hits a DB lock
+      await DbHelper.close();
     }
   });
 }

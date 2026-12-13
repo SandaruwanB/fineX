@@ -45,7 +45,24 @@ class TransactionsNotifier extends StateNotifier<List<Transaction>> {
     bool isTaxDeductible = false,
     List<TransactionSplit> splits = const [],
   }) async {
-    final transactionId = DateTime.now().millisecondsSinceEpoch.toString();
+    final transactionId = DateTime.now().microsecondsSinceEpoch.toString();
+    final mappedSplits =
+        splits.map((s) => s.copyWith(transactionId: transactionId)).toList();
+    final effectiveSplits = mappedSplits.isNotEmpty
+        ? mappedSplits
+        : (categoryId != null
+            ? [
+                TransactionSplit(
+                  id: '${transactionId}_default_split',
+                  transactionId: transactionId,
+                  categoryId: categoryId,
+                  amount: amount,
+                  flowDirection: flowDirection,
+                  description: description,
+                ),
+              ]
+            : const <TransactionSplit>[]);
+
     final transaction = Transaction(
       id: transactionId,
       flowDirection: flowDirection,
@@ -59,16 +76,18 @@ class TransactionsNotifier extends StateNotifier<List<Transaction>> {
       timestamp: timestamp,
       description: description,
       isTaxDeductible: isTaxDeductible,
+      splits: effectiveSplits,
     );
-
-    final mappedSplits = splits.map((s) => s.copyWith(transactionId: transactionId)).toList();
 
     await DbHelper.insertTransactionWithReconciliation(
       transaction.toMap(),
       mappedSplits.map((s) => s.toMap()).toList(),
     );
 
-    await loadTransactions();
+    // Patch in-memory state immediately (descending by timestamp) to avoid full-table reload
+    final updated = [transaction, ...state]
+      ..sort((a, b) => b.timestamp.compareTo(a.timestamp));
+    state = updated;
 
     await _ref.read(accountsProvider.notifier).loadAccounts();
   }
@@ -88,6 +107,23 @@ class TransactionsNotifier extends StateNotifier<List<Transaction>> {
     bool isTaxDeductible = false,
     List<TransactionSplit> splits = const [],
   }) async {
+    final mappedSplits =
+        splits.map((s) => s.copyWith(transactionId: id)).toList();
+    final effectiveSplits = mappedSplits.isNotEmpty
+        ? mappedSplits
+        : (categoryId != null
+            ? [
+                TransactionSplit(
+                  id: '${id}_default_split',
+                  transactionId: id,
+                  categoryId: categoryId,
+                  amount: amount,
+                  flowDirection: flowDirection,
+                  description: description,
+                ),
+              ]
+            : const <TransactionSplit>[]);
+
     final transaction = Transaction(
       id: id,
       flowDirection: flowDirection,
@@ -101,16 +137,19 @@ class TransactionsNotifier extends StateNotifier<List<Transaction>> {
       timestamp: timestamp,
       description: description,
       isTaxDeductible: isTaxDeductible,
+      splits: effectiveSplits,
     );
-
-    final mappedSplits = splits.map((s) => s.copyWith(transactionId: id)).toList();
 
     await DbHelper.updateTransactionWithReconciliation(
       transaction.toMap(),
       mappedSplits.map((s) => s.toMap()).toList(),
     );
 
-    await loadTransactions();
+    // Patch in-memory state immediately instead of reloading all rows
+    final updated = state.map((tx) => tx.id == id ? transaction : tx).toList()
+      ..sort((a, b) => b.timestamp.compareTo(a.timestamp));
+    state = updated;
+
     await _ref.read(accountsProvider.notifier).loadAccounts();
   }
 
@@ -120,7 +159,6 @@ class TransactionsNotifier extends StateNotifier<List<Transaction>> {
 
     await DbHelper.deleteTransactionWithReconciliation(id);
 
-    await loadTransactions();
     await _ref.read(accountsProvider.notifier).loadAccounts();
   }
 

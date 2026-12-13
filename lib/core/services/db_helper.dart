@@ -45,7 +45,7 @@ class DbHelper {
         return await openDatabase(
             path,
             password: password,
-            version: 8,
+            version: 9,
             onConfigure: (db) async {
                 // Wait up to 10 seconds for locks to clear instead of throwing SQLiteDatabaseLockedException (code 5)
                 try {
@@ -203,6 +203,29 @@ class DbHelper {
         FOREIGN KEY (schedule_id) REFERENCES scheduled_payments (id) ON DELETE CASCADE
       )
     ''');
+
+    await _createIndexes(db);
+  }
+
+  static Future<void> _createIndexes(Database db) async {
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_transactions_timestamp ON transactions(timestamp DESC)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_transactions_account_id ON transactions(account_id)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_transactions_category_id ON transactions(category_id)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_transactions_flow_timestamp ON transactions(flow_direction, timestamp)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_splits_transaction_id ON transaction_splits(transaction_id)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_pending_actions_status_due ON pending_payment_actions(status, due_date)',
+    );
   }
 
   static Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
@@ -327,6 +350,10 @@ class DbHelper {
           'ALTER TABLE accounts ADD COLUMN due_day INTEGER',
         );
       } catch (_) {}
+    }
+
+    if (oldVersion < 9) {
+      await _createIndexes(db);
     }
   }
 
@@ -812,57 +839,86 @@ class DbHelper {
 
   static Future<void> restoreAllData(Map<String, dynamic> data) async {
     final db = await database;
-    
-    await db.transaction((txn) async {
-      await txn.delete('pending_payment_actions');
-      await txn.delete('scheduled_payments');
-      await txn.delete('transaction_splits');
-      await txn.delete('transactions');
-      await txn.delete('categories');
-      await txn.delete('accounts');
 
-      final accounts = data['accounts'] as List<dynamic>?;
-      if (accounts != null) {
-        for (var acc in accounts) {
-          await txn.insert('accounts', Map<String, dynamic>.from(acc));
-        }
-      }
+    await db.execute('PRAGMA foreign_keys = OFF');
+    try {
+      await db.transaction((txn) async {
+        await txn.delete('pending_payment_actions');
+        await txn.delete('scheduled_payments');
+        await txn.delete('transaction_splits');
+        await txn.delete('transactions');
+        await txn.delete('categories');
+        await txn.delete('accounts');
 
-      final categories = data['categories'] as List<dynamic>?;
-      if (categories != null) {
-        for (var cat in categories) {
-          await txn.insert('categories', Map<String, dynamic>.from(cat));
+        final accounts = data['accounts'] as List<dynamic>?;
+        if (accounts != null) {
+          for (var acc in accounts) {
+            await txn.insert(
+              'accounts',
+              Map<String, dynamic>.from(acc),
+              conflictAlgorithm: ConflictAlgorithm.replace,
+            );
+          }
         }
-      }
 
-      final transactions = data['transactions'] as List<dynamic>?;
-      if (transactions != null) {
-        for (var tx in transactions) {
-          await txn.insert('transactions', Map<String, dynamic>.from(tx));
+        final categories = data['categories'] as List<dynamic>?;
+        if (categories != null) {
+          for (var cat in categories) {
+            await txn.insert(
+              'categories',
+              Map<String, dynamic>.from(cat),
+              conflictAlgorithm: ConflictAlgorithm.replace,
+            );
+          }
         }
-      }
 
-      final transactionSplits = data['transaction_splits'] as List<dynamic>?;
-      if (transactionSplits != null) {
-        for (var split in transactionSplits) {
-          await txn.insert('transaction_splits', Map<String, dynamic>.from(split));
+        final transactions = data['transactions'] as List<dynamic>?;
+        if (transactions != null) {
+          for (var tx in transactions) {
+            await txn.insert(
+              'transactions',
+              Map<String, dynamic>.from(tx),
+              conflictAlgorithm: ConflictAlgorithm.replace,
+            );
+          }
         }
-      }
 
-      final scheduledPayments = data['scheduled_payments'] as List<dynamic>?;
-      if (scheduledPayments != null) {
-        for (var sched in scheduledPayments) {
-          await txn.insert('scheduled_payments', Map<String, dynamic>.from(sched));
+        final transactionSplits = data['transaction_splits'] as List<dynamic>?;
+        if (transactionSplits != null) {
+          for (var split in transactionSplits) {
+            await txn.insert(
+              'transaction_splits',
+              Map<String, dynamic>.from(split),
+              conflictAlgorithm: ConflictAlgorithm.replace,
+            );
+          }
         }
-      }
 
-      final pendingPaymentActions = data['pending_payment_actions'] as List<dynamic>?;
-      if (pendingPaymentActions != null) {
-        for (var action in pendingPaymentActions) {
-          await txn.insert('pending_payment_actions', Map<String, dynamic>.from(action));
+        final scheduledPayments = data['scheduled_payments'] as List<dynamic>?;
+        if (scheduledPayments != null) {
+          for (var sched in scheduledPayments) {
+            await txn.insert(
+              'scheduled_payments',
+              Map<String, dynamic>.from(sched),
+              conflictAlgorithm: ConflictAlgorithm.replace,
+            );
+          }
         }
-      }
-    });
+
+        final pendingPaymentActions = data['pending_payment_actions'] as List<dynamic>?;
+        if (pendingPaymentActions != null) {
+          for (var action in pendingPaymentActions) {
+            await txn.insert(
+              'pending_payment_actions',
+              Map<String, dynamic>.from(action),
+              conflictAlgorithm: ConflictAlgorithm.replace,
+            );
+          }
+        }
+      });
+    } finally {
+      await db.execute('PRAGMA foreign_keys = ON');
+    }
   }
 
   static Future<void> clearAllTables() async {
