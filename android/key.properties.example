@@ -1,0 +1,12 @@
+# Copy this file to android/key.properties (ignored by git) and fill in your keystore values.
+#
+# Generate a new Play Store upload keystore with:
+#   keytool -genkey -v -keystore android/app/upload-keystore.jks \
+#     -keyalg RSA -keysize 2048 -validity 10000 -alias upload
+#
+# Store a backup of upload-keystore.jks and its passwords in a secure password manager.
+
+storePassword=CHANGE_ME_STORE_PASSWORD
+keyPassword=CHANGE_ME_KEY_PASSWORD
+keyAlias=upload
+storeFile=upload-keystore.jks
