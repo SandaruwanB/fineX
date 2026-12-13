@@ -2321,66 +2321,19 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
                 Row(
                   children: [
                     Expanded(
-                      child: InkWell(
+                      child: AppActionButton(
+                        icon: Icons.add_rounded,
+                        label: 'Add Account',
+                        isPrimary: true,
                         onTap: () => _showAccountFormSheet(),
-                        borderRadius: BorderRadius.circular(14),
-                        child: Container(
-                          height: 46,
-                          decoration: BoxDecoration(
-                            color: cardColor,
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: borderColor),
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Icons.add_rounded, size: 18, color: emerald),
-                              const SizedBox(width: 7),
-                              Text(
-                                'Add Account',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                  color: textPrimary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
                       ),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
-                      child: InkWell(
+                      child: AppActionButton(
+                        icon: Icons.swap_horiz_rounded,
+                        label: 'Transfer',
                         onTap: _showTransferModal,
-                        borderRadius: BorderRadius.circular(14),
-                        child: Container(
-                          height: 46,
-                          decoration: BoxDecoration(
-                            color: cardColor,
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: borderColor),
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                Icons.swap_horiz_rounded,
-                                size: 18,
-                                color: textPrimary,
-                              ),
-                              const SizedBox(width: 7),
-                              Text(
-                                'Transfer',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                  color: textPrimary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
                       ),
                     ),
                   ],

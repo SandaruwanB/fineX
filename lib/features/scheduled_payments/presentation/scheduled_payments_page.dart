@@ -613,66 +613,19 @@ class _ScheduledPaymentsPageState extends ConsumerState<ScheduledPaymentsPage> {
                 Row(
                   children: [
                     Expanded(
-                      child: InkWell(
+                      child: AppActionButton(
+                        icon: Icons.add_rounded,
+                        label: 'New Schedule',
+                        isPrimary: true,
                         onTap: () => _showAddEditScheduleModal(),
-                        borderRadius: BorderRadius.circular(14),
-                        child: Container(
-                          height: 46,
-                          decoration: BoxDecoration(
-                            color: cardColor,
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: borderColor),
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Icons.add_rounded, size: 18, color: emerald),
-                              const SizedBox(width: 7),
-                              Text(
-                                'New Schedule',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                  color: textPrimary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
                       ),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
-                      child: InkWell(
+                      child: AppActionButton(
+                        icon: Icons.bolt_rounded,
+                        label: 'Process Due',
                         onTap: _processDueNow,
-                        borderRadius: BorderRadius.circular(14),
-                        child: Container(
-                          height: 46,
-                          decoration: BoxDecoration(
-                            color: cardColor,
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: borderColor),
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                Icons.bolt_rounded,
-                                size: 18,
-                                color: textPrimary,
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                'Process Due',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                  color: textPrimary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
                       ),
                     ),
                   ],

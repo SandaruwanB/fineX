@@ -297,3 +297,71 @@ class AppModalSheet extends StatelessWidget {
     );
   }
 }
+
+/// Unified thumb-friendly action button shared across Accounts, Categories,
+/// and Schedules so primary "Add ..." and secondary actions look identical.
+class AppActionButton extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool isPrimary;
+
+  const AppActionButton({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.isPrimary = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final emerald = isDark ? const Color(0xFF10B981) : const Color(0xFF059669);
+    final cardColor = isDark ? const Color(0xFF14171D) : Colors.white;
+    final borderColor = isDark
+        ? Colors.white.withValues(alpha: 0.09)
+        : const Color(0xFFDCE3EC);
+    final textPrimary =
+        isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
+
+    final bg = isPrimary ? emerald.withValues(alpha: 0.13) : cardColor;
+    final border = isPrimary ? emerald.withValues(alpha: 0.48) : borderColor;
+    final fg = isPrimary ? emerald : textPrimary;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          height: 46,
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: border),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 18, color: fg),
+              const SizedBox(width: 7),
+              Flexible(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: fg,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

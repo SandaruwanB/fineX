@@ -774,15 +774,6 @@ class _CategoriesPageState extends ConsumerState<CategoriesPage> {
                 ref.read(privacyModeProvider.notifier).togglePrivacyMode();
               },
             ),
-            const SizedBox(width: 8),
-            _buildHeaderIconButton(
-              icon: Icons.add_rounded,
-              tooltip: 'Add Category',
-              cardColor: emerald.withValues(alpha: 0.14),
-              borderColor: emerald.withValues(alpha: 0.55),
-              iconColor: emerald,
-              onTap: () => _showCategoryModal(defaultType: _selectedType),
-            ),
             const SizedBox(width: 16),
           ],
         ),
@@ -797,6 +788,17 @@ class _CategoriesPageState extends ConsumerState<CategoriesPage> {
               ),
               padding: EdgeInsets.fromLTRB(20, 8, 20, bottomClearance),
               children: [
+                // Unified Add Category Button (matches Accounts & Schedules)
+                AppActionButton(
+                  icon: Icons.add_rounded,
+                  label: _selectedType == 'EXPENSE'
+                      ? 'Add Expense Category'
+                      : 'Add Income Category',
+                  isPrimary: true,
+                  onTap: () => _showCategoryModal(defaultType: _selectedType),
+                ),
+                const SizedBox(height: 12),
+
                 // 2-Tab Segmented Switcher (Expenses | Income)
                 Container(
                   decoration: BoxDecoration(
