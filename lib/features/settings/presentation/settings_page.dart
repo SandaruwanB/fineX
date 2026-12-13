@@ -382,18 +382,26 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   _buildActionRow(
                     icon: Icons.upload_file_outlined,
                     title: 'Export Backup (.zip)',
-                    subtitle: 'Save an encrypted snapshot of your vault',
+                    subtitle: 'Save a passphrase-encrypted vault archive',
                     isDark: isDark,
                     borderColor: borderColor,
                     textPrimary: textPrimary,
                     textMuted: textMuted,
                     onTap: () async {
                       HapticFeedback.lightImpact();
-                      final success = await BackupService.exportBackup(context);
+                      final passphrase = await _promptBackupPassphrase(
+                        context,
+                        isExport: true,
+                      );
+                      if (passphrase == null || !context.mounted) return;
+                      final success = await BackupService.exportBackup(
+                        context,
+                        passphrase: passphrase,
+                      );
                       if (success && context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
-                            content: Text('Backup exported successfully.'),
+                            content: Text('Encrypted backup exported.'),
                           ),
                         );
                       }
@@ -403,15 +411,21 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   _buildActionRow(
                     icon: Icons.file_download_outlined,
                     title: 'Restore Backup',
-                    subtitle: 'Import vault from a previously exported zip',
+                    subtitle: 'Import vault from an exported zip archive',
                     isDark: isDark,
                     borderColor: borderColor,
                     textPrimary: textPrimary,
                     textMuted: textMuted,
                     onTap: () async {
                       HapticFeedback.lightImpact();
-                      final success =
-                          await BackupService.importBackup(context, ref);
+                      final success = await BackupService.importBackup(
+                        context,
+                        ref,
+                        requestPassphrase: () => _promptBackupPassphrase(
+                          context,
+                          isExport: false,
+                        ),
+                      );
                       if (success && context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
@@ -2327,6 +2341,178 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               ],
             ),
           ),
+        );
+      },
+    );
+  }
+
+  Future<String?> _promptBackupPassphrase(
+    BuildContext context, {
+    required bool isExport,
+  }) async {
+    final passController = TextEditingController();
+    final confirmController = TextEditingController();
+    bool obscure = true;
+    String? errorText;
+
+    return showAppModalSheet<String>(
+      context: context,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            final isDark = Theme.of(context).brightness == Brightness.dark;
+            final emerald = isDark ? _kEmeraldDark : _kEmeraldLight;
+            final textPrimary =
+                isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
+            final textMuted =
+                isDark ? const Color(0xFF8B949E) : const Color(0xFF64748B);
+            final secondarySurface = AppModalSheet.secondarySurfaceColor(isDark);
+            final borderColor = AppModalSheet.borderColor(isDark);
+
+            return AppModalSheet(
+              child: SingleChildScrollView(
+                physics: const BouncingScrollPhysics(),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _buildSheetHeader(
+                      ctx: ctx,
+                      title: isExport
+                          ? 'Encrypt Backup Archive'
+                          : 'Decrypt Backup Archive',
+                      subtitle: isExport
+                          ? 'Choose a passphrase to lock your backup file'
+                          : 'Enter the passphrase used when exporting this archive',
+                      textPrimary: textPrimary,
+                      textMuted: textMuted,
+                      secondarySurface: secondarySurface,
+                      borderColor: borderColor,
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: passController,
+                      obscureText: obscure,
+                      autofocus: true,
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w600,
+                        color: textPrimary,
+                      ),
+                      decoration: _sheetInputDecoration(
+                        label: 'Backup Passphrase',
+                        hint: isExport ? 'Minimum 6 characters' : 'Enter passphrase',
+                        prefixIcon: Icons.key_outlined,
+                        secondarySurface: secondarySurface,
+                        borderColor: borderColor,
+                        focusColor: emerald,
+                        hasError: errorText != null,
+                      ).copyWith(
+                        suffixIcon: IconButton(
+                          icon: Icon(
+                            obscure
+                                ? Icons.visibility_outlined
+                                : Icons.visibility_off_outlined,
+                            size: 19,
+                            color: textMuted,
+                          ),
+                          onPressed: () =>
+                              setModalState(() => obscure = !obscure),
+                        ),
+                      ),
+                      onChanged: (_) {
+                        if (errorText != null) {
+                          setModalState(() => errorText = null);
+                        }
+                      },
+                    ),
+                    if (isExport) ...[
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: confirmController,
+                        obscureText: obscure,
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w600,
+                          color: textPrimary,
+                        ),
+                        decoration: _sheetInputDecoration(
+                          label: 'Confirm Passphrase',
+                          hint: 'Re-enter passphrase',
+                          prefixIcon: Icons.lock_outline_rounded,
+                          secondarySurface: secondarySurface,
+                          borderColor: borderColor,
+                          focusColor: emerald,
+                          hasError: errorText != null,
+                        ),
+                        onChanged: (_) {
+                          if (errorText != null) {
+                            setModalState(() => errorText = null);
+                          }
+                        },
+                      ),
+                    ],
+                    if (errorText != null) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        errorText!,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.dangerRed,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 20),
+                    SizedBox(
+                      height: 50,
+                      child: ElevatedButton(
+                        onPressed: () {
+                          final pass = passController.text;
+                          if (isExport && pass.length < 6) {
+                            setModalState(() {
+                              errorText =
+                                  'Use at least 6 characters for backup security.';
+                            });
+                            return;
+                          }
+                          if (isExport && pass != confirmController.text) {
+                            setModalState(() {
+                              errorText = 'Passphrases do not match.';
+                            });
+                            return;
+                          }
+                          if (!isExport && pass.isEmpty) {
+                            setModalState(() {
+                              errorText = 'Please enter your backup passphrase.';
+                            });
+                            return;
+                          }
+                          HapticFeedback.lightImpact();
+                          Navigator.pop(ctx, pass);
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: emerald,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        child: Text(
+                          isExport ? 'Encrypt & Export' : 'Decrypt & Restore',
+                          style: const TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
         );
       },
     );
