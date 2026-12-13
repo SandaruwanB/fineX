@@ -1135,24 +1135,16 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
       }
     }
 
-    double liquidTotal = 0.0;
     double positiveLiquidTotal = 0.0;
     double liabilityTotal = 0.0;
-    final List<Account> allLiquid = [];
 
     for (final acc in accounts) {
       if (acc.type == 'credit' || acc.type == 'loan') {
         liabilityTotal += acc.balance.abs();
-      } else {
-        allLiquid.add(acc);
-        liquidTotal += acc.balance;
-        if (acc.balance > 0) {
-          positiveLiquidTotal += acc.balance;
-        }
+      } else if (acc.balance > 0) {
+        positiveLiquidTotal += acc.balance;
       }
     }
-
-    final totalBalance = liquidTotal - liabilityTotal;
 
     // Apply filter
     final filteredAccounts = accounts.where((acc) {
@@ -1234,153 +1226,6 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
               ),
               padding: EdgeInsets.fromLTRB(20, 8, 20, bottomClearance),
               children: [
-                // Hero Net Worth Card with Live Allocation Bar
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: cardColor,
-                    borderRadius: BorderRadius.circular(22),
-                    border: Border.all(color: borderColor),
-                    boxShadow: isDark
-                        ? null
-                        : [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.04),
-                              blurRadius: 16,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            'Net Worth',
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w600,
-                              color: textMuted,
-                            ),
-                          ),
-                          Text(
-                            '${accounts.length} ${accounts.length == 1 ? 'account' : 'accounts'}',
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w600,
-                              color: textMuted,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      CurrencyDisplay(
-                        amount: totalBalance,
-                        fitScale: true,
-                        style: TextStyle(
-                          fontSize: 30,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -1.0,
-                          color: textPrimary,
-                        ),
-                      ),
-
-                      // Live Portfolio Allocation Bar
-                      if (positiveLiquidTotal > 0 && allLiquid.isNotEmpty) ...[
-                        const SizedBox(height: 14),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(99),
-                          child: SizedBox(
-                            height: 6,
-                            child: Row(
-                              children: allLiquid
-                                  .where((a) => a.balance > 0)
-                                  .map((a) {
-                                final flex = ((a.balance / positiveLiquidTotal) *
-                                        1000)
-                                    .round()
-                                    .clamp(1, 1000);
-                                return Expanded(
-                                  flex: flex,
-                                  child: Container(
-                                    margin: const EdgeInsets.only(right: 2),
-                                    color: a.color,
-                                  ),
-                                );
-                              }).toList(),
-                            ),
-                          ),
-                        ),
-                      ],
-
-                      const SizedBox(height: 16),
-                      Container(height: 1, color: borderColor),
-                      const SizedBox(height: 14),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Cash & Bank',
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w500,
-                                    color: textMuted,
-                                  ),
-                                ),
-                                const SizedBox(height: 3),
-                                CurrencyDisplay(
-                                  amount: liquidTotal,
-                                  fitScale: true,
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w700,
-                                    color: emerald,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Container(width: 1, height: 30, color: borderColor),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Credit & Debt',
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w500,
-                                    color: textMuted,
-                                  ),
-                                ),
-                                const SizedBox(height: 3),
-                                CurrencyDisplay(
-                                  amount: liabilityTotal,
-                                  fitScale: true,
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w700,
-                                    color: liabilityTotal > 0
-                                        ? AppTheme.dangerRed
-                                        : textPrimary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 12),
-
                 // Thumb-Friendly Primary Actions (Add Account & Transfer)
                 Row(
                   children: [
