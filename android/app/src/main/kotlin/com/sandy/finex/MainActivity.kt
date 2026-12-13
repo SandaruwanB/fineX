@@ -1,4 +1,4 @@
-package com.finex.finex
+package com.sandy.finex
 
 import io.flutter.embedding.android.FlutterFragmentActivity
 

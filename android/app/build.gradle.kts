@@ -30,7 +30,7 @@ val hasReleaseSigning = !releaseStoreFilePath.isNullOrBlank() &&
     file(releaseStoreFilePath).exists()
 
 android {
-    namespace = "com.finex.finex"
+    namespace = "com.sandy.finex"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -41,7 +41,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.finex.finex"
+        applicationId = "com.sandy.finex"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
