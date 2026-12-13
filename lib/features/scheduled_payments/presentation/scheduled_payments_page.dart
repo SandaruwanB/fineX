@@ -562,127 +562,52 @@ class _ScheduledPaymentsPageState extends ConsumerState<ScheduledPaymentsPage> {
                   const SizedBox(height: 14),
                 ],
 
-                // Hero Recurring Summary Card
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: cardColor,
-                    borderRadius: BorderRadius.circular(22),
-                    border: Border.all(color: borderColor),
-                    boxShadow: isDark
-                        ? null
-                        : [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.04),
-                              blurRadius: 16,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            'Est. Monthly Recurring',
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w600,
-                              color: textMuted,
-                            ),
+                // Compact 1-Line Monthly Recurring Strip
+                if (activeCount > 0) ...[
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 11,
+                    ),
+                    decoration: BoxDecoration(
+                      color: cardColor,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: borderColor),
+                    ),
+                    child: Row(
+                      children: [
+                        Text(
+                          'Monthly Est.',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: textMuted,
                           ),
+                        ),
+                        const SizedBox(width: 8),
+                        CurrencyDisplay(
+                          amount: monthlyEstimate,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                            color: textPrimary,
+                          ),
+                        ),
+                        const Spacer(),
+                        if (nextUpcoming != null)
                           Text(
-                            '$activeCount active',
+                            'Next: ${_relativeDueLabel(nextUpcoming)}',
                             style: TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w700,
                               color: emerald,
                             ),
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      CurrencyDisplay(
-                        amount: monthlyEstimate,
-                        fitScale: true,
-                        style: TextStyle(
-                          fontSize: 28,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.9,
-                          color: textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      Container(height: 1, color: borderColor),
-                      const SizedBox(height: 14),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Next Payment',
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    color: textMuted,
-                                  ),
-                                ),
-                                const SizedBox(height: 3),
-                                Text(
-                                  nextUpcoming != null
-                                      ? nextUpcoming.title
-                                      : 'None scheduled',
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w700,
-                                    color: textPrimary,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ],
-                            ),
-                          ),
-                          Container(width: 1, height: 30, color: borderColor),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Due Date',
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    color: textMuted,
-                                  ),
-                                ),
-                                const SizedBox(height: 3),
-                                Text(
-                                  nextUpcoming != null
-                                      ? _relativeDueLabel(nextUpcoming)
-                                      : '—',
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w700,
-                                    color: nextUpcoming != null
-                                        ? emerald
-                                        : textMuted,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(height: 12),
+                  const SizedBox(height: 10),
+                ],
 
                 // Thumb-Friendly Primary Actions
                 Row(
