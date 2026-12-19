@@ -1,2 +1,2 @@
 json_key_file(ENV["PLAY_STORE_JSON_KEY_DATA"] ? "" : "./play-store-credentials.json")
-package_name("com.finex.finex")
+package_name("com.sandy.finex")

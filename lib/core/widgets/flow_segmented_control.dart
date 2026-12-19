@@ -1,73 +1,72 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../theme/app_theme.dart';
+import 'app_components.dart';
 
 class FlowSegmentedControl extends StatelessWidget {
-    final String selectedValue; // 'EXPENSE' | 'INCOME' | 'TRANSFER'
-    final ValueChanged<String> onValueChanged;
+  final String selectedValue; // 'EXPENSE' | 'INCOME' | 'TRANSFER'
+  final ValueChanged<String> onValueChanged;
 
-    const FlowSegmentedControl({
-        super.key,
-        required this.selectedValue,
-        required this.onValueChanged,
-    });
+  const FlowSegmentedControl({
+    super.key,
+    required this.selectedValue,
+    required this.onValueChanged,
+  });
 
-    @override
-    Widget build(BuildContext context) {
-        final isDark = Theme.of(context).brightness == Brightness.dark;
-    
-        Color activeColor;
-        if (selectedValue == 'INCOME') {
-            activeColor = AppTheme.emeraldGreen;
-        } else if (selectedValue == 'TRANSFER') {
-            activeColor = const Color(0xFF6366F1);
-        } else {
-            activeColor = const Color(0xFFF43F5E);
-        }
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final emerald = isDark ? const Color(0xFF10B981) : const Color(0xFF059669);
+    final textMuted =
+        isDark ? const Color(0xFF8B949E) : const Color(0xFF64748B);
 
-        final segments = [
-            {'label': 'Expense', 'value': 'EXPENSE'},
-            {'label': 'Income', 'value': 'INCOME'},
-            {'label': 'Transfer', 'value': 'TRANSFER'},
-        ];
+    final Color activeColor = selectedValue == 'EXPENSE'
+        ? AppTheme.dangerRed
+        : emerald;
 
-            return Container(
+    const segments = [
+      ('Expense', 'EXPENSE'),
+      ('Income', 'INCOME'),
+      ('Transfer', 'TRANSFER'),
+    ];
+
+    return Container(
+      decoration: BoxDecoration(
+        color: AppModalSheet.secondarySurfaceColor(isDark),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppModalSheet.borderColor(isDark)),
+      ),
+      padding: const EdgeInsets.all(3),
+      child: Row(
+        children: segments.map((seg) {
+          final isSelected = selectedValue == seg.$2;
+          return Expanded(
+            child: GestureDetector(
+              onTap: () {
+                HapticFeedback.selectionClick();
+                onValueChanged(seg.$2);
+              },
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 140),
+                padding: const EdgeInsets.symmetric(vertical: 9),
                 decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                        color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-                    ),
+                  color: isSelected ? activeColor : Colors.transparent,
+                  borderRadius: BorderRadius.circular(11),
                 ),
-                padding: const EdgeInsets.all(4),
-                child: Row(
-                    children: segments.map((seg) {
-                        final isSelected = selectedValue == seg['value'];
-                        return Expanded(
-                            child: GestureDetector(
-                            onTap: () => onValueChanged(seg['value']!),
-                            child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 200),
-                                padding: const EdgeInsets.symmetric(vertical: 10),
-                                decoration: BoxDecoration(
-                                    color: isSelected ? activeColor : Colors.transparent,
-                                    borderRadius: BorderRadius.circular(8),
-                                ),
-                                alignment: Alignment.center,
-                                child: Text(
-                                    seg['label']!,
-                                    style: TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 13,
-                                        color: isSelected
-                                            ? Colors.white
-                                            : (isDark ? Colors.grey[400] : Colors.grey[600]),
-                                    ),
-                                ),
-                            ),
-                        ),
-                    );
-                }).toList(),
+                alignment: Alignment.center,
+                child: Text(
+                  seg.$1,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 12.5,
+                    color: isSelected ? Colors.white : textMuted,
+                  ),
+                ),
+              ),
             ),
-        );
-    }
+          );
+        }).toList(),
+      ),
+    );
+  }
 }

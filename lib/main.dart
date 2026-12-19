@@ -32,12 +32,11 @@ void main() async {
   // Pre-initialize SharedPreferences for synchronous provider read
   final sharedPreferences = await SharedPreferences.getInstance();
 
-  // Initialize notifications & background recurring scheduler worker
+  // Initialize local notifications (lightweight); background worker is deferred post-frame
   try {
     await NotificationService.initialize();
-    await BackgroundSchedulerService.initialize();
   } catch (e) {
-    debugPrint('Error initializing background services: $e');
+    debugPrint('Error initializing notification service: $e');
   }
 
   runApp(
@@ -71,7 +70,15 @@ class FineXApp extends ConsumerWidget {
       // Routing configurations
       routerConfig: router,
       builder: (context, child) {
-        return AppLifecycleObserver(child: child!);
+        final mediaQuery = MediaQuery.of(context);
+        final clampedScaler = mediaQuery.textScaler.clamp(
+          minScaleFactor: 0.85,
+          maxScaleFactor: 1.25,
+        );
+        return MediaQuery(
+          data: mediaQuery.copyWith(textScaler: clampedScaler),
+          child: AppLifecycleObserver(child: child!),
+        );
       },
     );
   }
@@ -92,6 +99,7 @@ class _AppLifecycleObserverState extends ConsumerState<AppLifecycleObserver> wit
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      BackgroundSchedulerService.initialize();
       ref.read(scheduledPaymentsProvider.notifier).processDuePayments();
     });
   }
@@ -112,7 +120,8 @@ class _AppLifecycleObserverState extends ConsumerState<AppLifecycleObserver> wit
         state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
       final isAutoLockEnabled = ref.read(autoLockProvider);
-      if (isAutoLockEnabled) {
+      final hasPin = ref.read(authProvider).isPinSetup;
+      if (isAutoLockEnabled && hasPin) {
         ref.read(authProvider.notifier).logout();
       }
     }

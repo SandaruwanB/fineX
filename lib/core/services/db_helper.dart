@@ -45,7 +45,7 @@ class DbHelper {
         return await openDatabase(
             path,
             password: password,
-            version: 7,
+            version: 9,
             onConfigure: (db) async {
                 // Wait up to 10 seconds for locks to clear instead of throwing SQLiteDatabaseLockedException (code 5)
                 try {
@@ -102,7 +102,10 @@ class DbHelper {
         type TEXT NOT NULL,
         color INTEGER NOT NULL,
         is_default INTEGER NOT NULL DEFAULT 0,
-        is_system INTEGER NOT NULL DEFAULT 0
+        is_system INTEGER NOT NULL DEFAULT 0,
+        credit_limit REAL NOT NULL DEFAULT 0.0,
+        statement_day INTEGER,
+        due_day INTEGER
       )
     ''');
 
@@ -200,6 +203,29 @@ class DbHelper {
         FOREIGN KEY (schedule_id) REFERENCES scheduled_payments (id) ON DELETE CASCADE
       )
     ''');
+
+    await _createIndexes(db);
+  }
+
+  static Future<void> _createIndexes(Database db) async {
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_transactions_timestamp ON transactions(timestamp DESC)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_transactions_account_id ON transactions(account_id)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_transactions_category_id ON transactions(category_id)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_transactions_flow_timestamp ON transactions(flow_direction, timestamp)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_splits_transaction_id ON transaction_splits(transaction_id)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_pending_actions_status_due ON pending_payment_actions(status, due_date)',
+    );
   }
 
   static Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
@@ -306,6 +332,28 @@ class DbHelper {
           FOREIGN KEY (schedule_id) REFERENCES scheduled_payments (id) ON DELETE CASCADE
         )
       ''');
+    }
+
+    if (oldVersion < 8) {
+      try {
+        await db.execute(
+          'ALTER TABLE accounts ADD COLUMN credit_limit REAL NOT NULL DEFAULT 0.0',
+        );
+      } catch (_) {}
+      try {
+        await db.execute(
+          'ALTER TABLE accounts ADD COLUMN statement_day INTEGER',
+        );
+      } catch (_) {}
+      try {
+        await db.execute(
+          'ALTER TABLE accounts ADD COLUMN due_day INTEGER',
+        );
+      } catch (_) {}
+    }
+
+    if (oldVersion < 9) {
+      await _createIndexes(db);
     }
   }
 
@@ -420,6 +468,11 @@ class DbHelper {
       where: 'transaction_id = ?',
       whereArgs: [txId],
     );
+  }
+
+  static Future<List<Map<String, dynamic>>> getAllTransactionSplits() async {
+    final db = await database;
+    return await db.query('transaction_splits');
   }
 
   static Future<void> insertTransactionWithReconciliation(
@@ -765,7 +818,7 @@ class DbHelper {
 
   // --- Backup & Restore Helpers ---
 
-  static Future<Map<String, List<Map<String, dynamic>>>> exportAllData() async {
+  static Future<Map<String, dynamic>> exportAllData() async {
     final db = await database;
     final accounts = await db.query('accounts');
     final categories = await db.query('categories');
@@ -775,6 +828,8 @@ class DbHelper {
     final pendingPaymentActions = await db.query('pending_payment_actions');
 
     return {
+      'schema_version': 9,
+      'exported_at': DateTime.now().toIso8601String(),
       'accounts': accounts,
       'categories': categories,
       'transactions': transactions,
@@ -784,59 +839,93 @@ class DbHelper {
     };
   }
 
+  static Future<Set<String>> _getTableColumns(
+    DatabaseExecutor db,
+    String table,
+  ) async {
+    final info = await db.rawQuery('PRAGMA table_info($table)');
+    return info.map((row) => row['name'] as String).toSet();
+  }
+
+  static Map<String, dynamic> _filterRowColumns(
+    Map<String, dynamic> row,
+    Set<String> validColumns,
+  ) {
+    final filtered = <String, dynamic>{};
+    for (final entry in row.entries) {
+      if (validColumns.contains(entry.key)) {
+        filtered[entry.key] = entry.value;
+      }
+    }
+    return filtered;
+  }
+
   static Future<void> restoreAllData(Map<String, dynamic> data) async {
+    const tableOrder = [
+      'accounts',
+      'categories',
+      'transactions',
+      'transaction_splits',
+      'scheduled_payments',
+      'pending_payment_actions',
+    ];
+
+    // Pre-wipe validation: ensure archive actually contains valid fineX table lists
+    final hasCoreTable = data['accounts'] is List ||
+        data['categories'] is List ||
+        data['transactions'] is List;
+    if (!hasCoreTable) {
+      throw const FormatException(
+        'Invalid backup archive: missing core vault tables.',
+      );
+    }
+    for (final table in tableOrder) {
+      final raw = data[table];
+      if (raw != null && raw is! List) {
+        throw FormatException('Invalid backup archive: "$table" is malformed.');
+      }
+    }
+
     final db = await database;
-    
-    await db.transaction((txn) async {
-      await txn.delete('pending_payment_actions');
-      await txn.delete('scheduled_payments');
-      await txn.delete('transaction_splits');
-      await txn.delete('transactions');
-      await txn.delete('categories');
-      await txn.delete('accounts');
 
-      final accounts = data['accounts'] as List<dynamic>?;
-      if (accounts != null) {
-        for (var acc in accounts) {
-          await txn.insert('accounts', Map<String, dynamic>.from(acc));
+    await db.execute('PRAGMA foreign_keys = OFF');
+    try {
+      await db.transaction((txn) async {
+        // Cache live column schemas so backups from older/newer versions never fail
+        final columnsByTable = <String, Set<String>>{};
+        for (final table in tableOrder) {
+          columnsByTable[table] = await _getTableColumns(txn, table);
         }
-      }
 
-      final categories = data['categories'] as List<dynamic>?;
-      if (categories != null) {
-        for (var cat in categories) {
-          await txn.insert('categories', Map<String, dynamic>.from(cat));
-        }
-      }
+        await txn.delete('pending_payment_actions');
+        await txn.delete('scheduled_payments');
+        await txn.delete('transaction_splits');
+        await txn.delete('transactions');
+        await txn.delete('categories');
+        await txn.delete('accounts');
 
-      final transactions = data['transactions'] as List<dynamic>?;
-      if (transactions != null) {
-        for (var tx in transactions) {
-          await txn.insert('transactions', Map<String, dynamic>.from(tx));
+        for (final table in tableOrder) {
+          final rows = data[table] as List<dynamic>?;
+          if (rows == null) continue;
+          final validCols = columnsByTable[table]!;
+          for (final item in rows) {
+            if (item is! Map) continue;
+            final filtered = _filterRowColumns(
+              Map<String, dynamic>.from(item),
+              validCols,
+            );
+            if (filtered.isEmpty) continue;
+            await txn.insert(
+              table,
+              filtered,
+              conflictAlgorithm: ConflictAlgorithm.replace,
+            );
+          }
         }
-      }
-
-      final transactionSplits = data['transaction_splits'] as List<dynamic>?;
-      if (transactionSplits != null) {
-        for (var split in transactionSplits) {
-          await txn.insert('transaction_splits', Map<String, dynamic>.from(split));
-        }
-      }
-
-      final scheduledPayments = data['scheduled_payments'] as List<dynamic>?;
-      if (scheduledPayments != null) {
-        for (var sched in scheduledPayments) {
-          await txn.insert('scheduled_payments', Map<String, dynamic>.from(sched));
-        }
-      }
-
-      final pendingPaymentActions = data['pending_payment_actions'] as List<dynamic>?;
-      if (pendingPaymentActions != null) {
-        for (var action in pendingPaymentActions) {
-          await txn.insert('pending_payment_actions', Map<String, dynamic>.from(action));
-        }
-      }
-    });
+      });
+    } finally {
+      await db.execute('PRAGMA foreign_keys = ON');
+    }
   }
 
   static Future<void> clearAllTables() async {

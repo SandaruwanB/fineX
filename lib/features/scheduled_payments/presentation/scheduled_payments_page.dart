@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/constants/app_icons.dart';
+import '../../../core/services/preference_service.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/currency_display.dart';
-import '../../../core/widgets/fade_slide_transition.dart';
-import '../../../core/widgets/main_drawer.dart';
-import '../../../core/widgets/app_bottom_nav_bar.dart';
 import '../../../core/widgets/app_components.dart';
+import '../../../core/widgets/currency_display.dart';
 import '../../../core/widgets/responsive_layout.dart';
 import '../../accounts/accounts_provider.dart';
 import '../../categories/categories_provider.dart';
@@ -16,652 +16,103 @@ import '../scheduled_payment_model.dart';
 import '../scheduled_payments_provider.dart';
 import 'fast_schedule_modal.dart';
 
+const _kDarkBg = Color(0xFF0B0D10);
+const _kDarkCard = Color(0xFF14171D);
+const _kLightBg = Color(0xFFF4F6F9);
+const _kLightCard = Color(0xFFFFFFFF);
+const _kEmeraldDark = Color(0xFF10B981);
+const _kEmeraldLight = Color(0xFF059669);
+
 class ScheduledPaymentsPage extends ConsumerStatefulWidget {
   const ScheduledPaymentsPage({super.key});
 
   @override
-  ConsumerState<ScheduledPaymentsPage> createState() => _ScheduledPaymentsPageState();
+  ConsumerState<ScheduledPaymentsPage> createState() =>
+      _ScheduledPaymentsPageState();
 }
 
 class _ScheduledPaymentsPageState extends ConsumerState<ScheduledPaymentsPage> {
-  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
-  String _selectedFilter = 'ALL'; // 'ALL', 'DAILY', 'MONTHLY', 'ANNUALLY'
+  String _selectedFilter = 'ALL'; // 'ALL', 'ONE_TIME', 'DAILY', 'MONTHLY', 'ANNUALLY'
 
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final state = ref.watch(scheduledPaymentsProvider);
-    final accounts = ref.watch(accountsProvider);
-    final categories = ref.watch(categoriesProvider);
-
-    final filteredSchedules = state.schedules.where((s) {
-      if (_selectedFilter == 'ALL') return true;
-      return s.frequency == _selectedFilter;
-    }).toList();
-
-    return Scaffold(
-      key: _scaffoldKey,
-      drawer: const MainDrawer(activeRoute: '/schedules'),
-      bottomNavigationBar: const AppBottomNavBar(activeRoute: '/schedules'),
-      drawerScrimColor: AppTheme.drawerScrim(isDark),
-      backgroundColor: AppTheme.bg(isDark),
-      appBar: AppBar(
-        leading: AppDrawerMenuButton(scaffoldKey: _scaffoldKey),
-        title: Text(
-          'Payment Schedules',
-          style: TextStyle(
-            fontWeight: FontWeight.w900,
-            letterSpacing: -0.5,
-            color: isDark ? Colors.white : AppTheme.lightPrimary,
-          ),
-        ),
-        actions: [
-          IconButton(
-            tooltip: 'Process Due Now',
-            icon: Container(
-              padding: const EdgeInsets.all(7),
-              decoration: BoxDecoration(
-                color: AppTheme.emeraldGreen.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: const Icon(Icons.bolt_rounded, size: 18, color: AppTheme.emeraldGreen),
-            ),
-            onPressed: () async {
-              HapticFeedback.mediumImpact();
-              final count = await ref.read(scheduledPaymentsProvider.notifier).processDuePayments();
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      count > 0 ? 'Processed $count due payment(s)' : 'All schedules are up to date',
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                    behavior: SnackBarBehavior.floating,
-                    backgroundColor: isDark ? const Color(0xFF1E293B) : const Color(0xFF0F172A),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  ),
-                );
-              }
-            },
-          ),
-          const SizedBox(width: 8),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showAddEditScheduleModal(context),
-        backgroundColor: AppTheme.emeraldGreen,
-        foregroundColor: Colors.white,
-        icon: const Icon(Icons.add_rounded, size: 22),
-        label: const Text(
-          'New Schedule',
-          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
-        ),
-      ),
-      body: ResponsiveCenter(
-        maxWidth: AppBreakpoints.maxContentWidth,
-        child: RefreshIndicator(
-          onRefresh: () => ref.read(scheduledPaymentsProvider.notifier).loadAll(),
-          child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
-          padding: EdgeInsets.fromLTRB(16, 12, 16, MediaQuery.of(context).padding.bottom + 90),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Pending Approvals Section (If Any)
-              if (state.pendingActions.isNotEmpty) ...[
-                FadeSlideTransition(
-                  delay: Duration.zero,
-                  child: _buildPendingApprovalsSection(context, isDark, state.pendingActions, accounts, categories),
-                ),
-                const SizedBox(height: 16),
-              ],
-
-              // Filter Segmented Control Bar
-              FadeSlideTransition(
-                delay: const Duration(milliseconds: 50),
-                child: _buildFilterBar(isDark, state),
-              ),
-              const SizedBox(height: 14),
-
-              // Schedules List
-              if (filteredSchedules.isEmpty)
-                FadeSlideTransition(
-                  delay: const Duration(milliseconds: 100),
-                  child: _buildEmptyState(isDark),
-                )
-              else
-                ...filteredSchedules.map((schedule) {
-                  final cat = categories.firstWhere(
-                    (c) => c.id == schedule.categoryId,
-                    orElse: () => AppCategory(
-                      id: '',
-                      name: 'General Expense',
-                      icon: Icons.payments_rounded,
-                      spent: 0,
-                      budget: 0,
-                      color: AppTheme.emeraldGreen,
-                      categoryType: 'EXPENSE',
-                    ),
-                  );
-                  final acc = accounts.firstWhere(
-                    (a) => a.id == schedule.accountId,
-                    orElse: () => Account(
-                      id: '',
-                      name: 'Primary Vault',
-                      balance: 0,
-                      type: 'checking',
-                      color: Colors.grey,
-                    ),
-                  );
-
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 10.0),
-                    child: FadeSlideTransition(
-                      delay: const Duration(milliseconds: 120),
-                      child: _buildScheduleCard(context, isDark, schedule, cat, acc),
-                    ),
-                  );
-                }),
-            ],
-          ),
-        ),
-        ),
-      ),
-    );
+  Future<void> _onRefresh() async {
+    await ref.read(scheduledPaymentsProvider.notifier).loadAll();
   }
 
-  Widget _buildPendingApprovalsSection(
-    BuildContext context,
-    bool isDark,
-    List<PendingPaymentAction> actions,
-    List<Account> accounts,
-    List<AppCategory> categories,
-  ) {
-    return Container(
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E1A11) : const Color(0xFFFFFBEB),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: AppTheme.goldAccent.withValues(alpha: isDark ? 0.35 : 0.45),
-        ),
-      ),
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(5),
-                decoration: BoxDecoration(
-                  color: AppTheme.goldAccent.withValues(alpha: 0.2),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(Icons.pending_actions_rounded, size: 14, color: AppTheme.goldAccent),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                'PENDING APPROVAL (${actions.length})',
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 0.8,
-                  color: AppTheme.goldAccent,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          ...actions.map((action) {
-            return Container(
-              margin: const EdgeInsets.only(bottom: 8),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF151923) : Colors.white,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
-                ),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          action.title,
-                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'Due: ${DateFormat('MMM dd').format(action.dueDate)} • ${action.frequency}',
-                          style: const TextStyle(fontSize: 11, color: Colors.grey),
-                        ),
-                      ],
-                    ),
-                  ),
-                  CurrencyDisplay(
-                    amount: action.amount,
-                    style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13),
-                  ),
-                  const SizedBox(width: 10),
-                  InkWell(
-                    onTap: () async {
-                      HapticFeedback.mediumImpact();
-                      await ref.read(scheduledPaymentsProvider.notifier).approvePendingPayment(action);
-                    },
-                    borderRadius: BorderRadius.circular(8),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: AppTheme.emeraldGreen.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: AppTheme.emeraldGreen.withValues(alpha: 0.4)),
-                      ),
-                      child: const Text(
-                        'Post',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w900,
-                          color: AppTheme.emeraldGreen,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  InkWell(
-                    onTap: () async {
-                      HapticFeedback.lightImpact();
-                      await ref.read(scheduledPaymentsProvider.notifier).skipPendingPayment(action);
-                    },
-                    borderRadius: BorderRadius.circular(8),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Icon(Icons.close_rounded, size: 14, color: Colors.grey),
-                    ),
-                  ),
-                ],
-              ),
-            );
-          }),
-        ],
-      ),
+  String _relativeDueLabel(ScheduledPayment schedule) {
+    if (!schedule.isActive) {
+      if (schedule.frequency == 'ONE_TIME' && schedule.lastProcessedAt != null) {
+        return 'Completed';
+      }
+      return 'Paused';
+    }
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final dueDay = DateTime(
+      schedule.nextDueAt.year,
+      schedule.nextDueAt.month,
+      schedule.nextDueAt.day,
     );
+    final diff = dueDay.difference(today).inDays;
+    if (diff < 0) return 'Overdue';
+    if (diff == 0) return 'Due today';
+    if (diff == 1) return 'Tomorrow';
+    if (diff <= 7) return 'In $diff days';
+    return DateFormat('dd MMM').format(schedule.nextDueAt);
   }
 
-  Widget _buildFilterBar(bool isDark, ScheduledPaymentsState state) {
-    final allCount = state.schedules.length;
-    final oneTimeCount = state.schedules.where((s) => s.frequency == 'ONE_TIME').length;
-    final dailyCount = state.schedules.where((s) => s.frequency == 'DAILY').length;
-    final monthlyCount = state.schedules.where((s) => s.frequency == 'MONTHLY').length;
-    final annualCount = state.schedules.where((s) => s.frequency == 'ANNUALLY').length;
-
-    final filterItems = [
-      {'key': 'ALL', 'label': 'All ($allCount)'},
-      {'key': 'ONE_TIME', 'label': 'One-Time ($oneTimeCount)'},
-      {'key': 'DAILY', 'label': 'Daily ($dailyCount)'},
-      {'key': 'MONTHLY', 'label': 'Monthly ($monthlyCount)'},
-      {'key': 'ANNUALLY', 'label': 'Annually ($annualCount)'},
-    ];
-
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      physics: const BouncingScrollPhysics(),
-      child: Row(
-        children: filterItems.map((item) {
-          final isSelected = _selectedFilter == item['key'];
-          return Padding(
-            padding: const EdgeInsets.only(right: 8.0),
-            child: InkWell(
-              onTap: () {
-                HapticFeedback.selectionClick();
-                setState(() => _selectedFilter = item['key']!);
-              },
-              borderRadius: BorderRadius.circular(12),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                decoration: BoxDecoration(
-                  color: isSelected
-                      ? AppTheme.emeraldGreen
-                      : (isDark ? const Color(0xFF161C2A) : Colors.white),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: isSelected
-                        ? AppTheme.emeraldGreen
-                        : (isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
-                  ),
-                  boxShadow: isSelected
-                      ? [
-                          BoxShadow(
-                            color: AppTheme.emeraldGreen.withValues(alpha: 0.25),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
-                          ),
-                        ]
-                      : null,
-                ),
-                child: Text(
-                  item['label']!,
-                  style: TextStyle(
-                    fontWeight: isSelected ? FontWeight.w900 : FontWeight.w700,
-                    fontSize: 12,
-                    color: isSelected
-                        ? Colors.white
-                        : (isDark ? Colors.grey[400] : const Color(0xFF475569)),
-                  ),
-                ),
-              ),
-            ),
-          );
-        }).toList(),
-      ),
-    );
+  String _frequencyLabel(String freq) {
+    switch (freq) {
+      case 'ONE_TIME':
+        return 'One-Time';
+      case 'DAILY':
+        return 'Daily';
+      case 'MONTHLY':
+        return 'Monthly';
+      case 'ANNUALLY':
+        return 'Annually';
+      default:
+        return freq;
+    }
   }
 
-  Widget _buildScheduleCard(
-    BuildContext context,
-    bool isDark,
-    ScheduledPayment schedule,
-    AppCategory cat,
-    Account acc,
-  ) {
-    final timeStr = DateFormat('hh:mm a').format(
+  String _scheduleTimingDetail(ScheduledPayment schedule) {
+    final timeStr = DateFormat('HH:mm').format(
       DateTime(2026, 1, 1, schedule.hour, schedule.minute),
     );
-
-    String recurrenceDetail = '';
-    if (schedule.frequency == 'ONE_TIME') {
-      if (!schedule.isActive && schedule.lastProcessedAt != null) {
-        recurrenceDetail = 'Completed • ${DateFormat('MMM dd').format(schedule.lastProcessedAt!)}';
-      } else {
-        recurrenceDetail = 'One-Time • ${DateFormat('MMM dd').format(schedule.nextDueAt)} • $timeStr';
-      }
-    } else if (schedule.frequency == 'DAILY') {
-      recurrenceDetail = 'Daily • $timeStr';
-    } else if (schedule.frequency == 'MONTHLY') {
-      recurrenceDetail = 'Day ${schedule.dayOfMonth ?? 1} • $timeStr';
-    } else {
-      final monthName = DateFormat('MMM').format(DateTime(2026, schedule.monthOfYear ?? 1));
-      recurrenceDetail = '$monthName ${schedule.dayOfYear ?? 1} • $timeStr';
+    switch (schedule.frequency) {
+      case 'ONE_TIME':
+        return '${DateFormat('dd MMM yyyy').format(schedule.nextDueAt)} at $timeStr';
+      case 'DAILY':
+        return 'Every day at $timeStr';
+      case 'MONTHLY':
+        return 'Day ${schedule.dayOfMonth ?? 1} of every month at $timeStr';
+      case 'ANNUALLY':
+        final m = DateFormat('MMM').format(DateTime(2026, schedule.monthOfYear ?? 1));
+        return 'Every $m ${schedule.dayOfYear ?? 1} at $timeStr';
+      default:
+        return timeStr;
     }
-
-    final nextDueStr = DateFormat('MMM dd, yyyy').format(schedule.nextDueAt);
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: () => _showAddEditScheduleModal(context, existing: schedule),
-        borderRadius: BorderRadius.circular(18),
-        child: Container(
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF131824) : Colors.white,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: schedule.isActive
-                  ? (isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0))
-                  : (isDark ? const Color(0xFF1E293B).withValues(alpha: 0.4) : const Color(0xFFE2E8F0).withValues(alpha: 0.5)),
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.15 : 0.02),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Header: Icon, Title, Account, Amount & Switch
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 38,
-                    height: 38,
-                    decoration: BoxDecoration(
-                      color: cat.color.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(cat.icon, color: cat.color, size: 19),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          schedule.title,
-                          style: TextStyle(
-                            fontWeight: FontWeight.w800,
-                            fontSize: 14,
-                            color: schedule.isActive
-                                ? (isDark ? Colors.white : const Color(0xFF0F172A))
-                                : Colors.grey,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Row(
-                          children: [
-                            Container(
-                              width: 6,
-                              height: 6,
-                              decoration: BoxDecoration(color: acc.color, shape: BoxShape.circle),
-                            ),
-                            const SizedBox(width: 5),
-                            Text(
-                              acc.name,
-                              style: const TextStyle(fontSize: 11, color: Colors.grey, fontWeight: FontWeight.w600),
-                            ),
-                            const SizedBox(width: 8),
-                            // Small Auto / Prompt badge
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                              decoration: BoxDecoration(
-                                color: schedule.isAutoDeduct
-                                    ? AppTheme.emeraldGreen.withValues(alpha: 0.12)
-                                    : AppTheme.goldAccent.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(5),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    schedule.isAutoDeduct ? Icons.bolt_rounded : Icons.touch_app_rounded,
-                                    size: 10,
-                                    color: schedule.isAutoDeduct ? AppTheme.emeraldGreen : AppTheme.goldAccent,
-                                  ),
-                                  const SizedBox(width: 2),
-                                  Text(
-                                    schedule.isAutoDeduct ? 'Auto' : 'Ask',
-                                    style: TextStyle(
-                                      fontSize: 9,
-                                      fontWeight: FontWeight.w800,
-                                      color: schedule.isAutoDeduct ? AppTheme.emeraldGreen : AppTheme.goldAccent,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      CurrencyDisplay(
-                        amount: schedule.amount,
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w900,
-                          color: schedule.isActive
-                              ? (isDark ? Colors.white : const Color(0xFF0F172A))
-                              : Colors.grey,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Transform.scale(
-                        scale: 0.72,
-                        child: Switch.adaptive(
-                          value: schedule.isActive,
-                          activeTrackColor: AppTheme.emeraldGreen,
-                          onChanged: (val) {
-                            HapticFeedback.selectionClick();
-                            ref.read(scheduledPaymentsProvider.notifier).toggleActive(schedule.id, val);
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Divider(
-                height: 1,
-                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
-              ),
-              const SizedBox(height: 8),
-
-              // Footer: Recurrence & Next Due + Quick Menu
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          recurrenceDetail,
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                            color: isDark ? Colors.grey[400] : const Color(0xFF64748B),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        'Next: $nextDueStr',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: isDark ? Colors.grey[400] : const Color(0xFF64748B),
-                        ),
-                      ),
-                    ],
-                  ),
-                  PopupMenuButton<String>(
-                    padding: EdgeInsets.zero,
-                    icon: const Icon(Icons.more_horiz_rounded, size: 18, color: Colors.grey),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                    onSelected: (val) {
-                      if (val == 'run') {
-                        _runScheduleInstantly(context, schedule);
-                      } else if (val == 'edit') {
-                        _showAddEditScheduleModal(context, existing: schedule);
-                      } else if (val == 'delete') {
-                        _deleteSchedule(context, schedule);
-                      }
-                    },
-                    itemBuilder: (ctx) => [
-                      const PopupMenuItem(
-                        value: 'run',
-                        child: Row(
-                          children: [
-                            Icon(Icons.bolt_rounded, size: 16, color: AppTheme.emeraldGreen),
-                            SizedBox(width: 8),
-                            Text('Deduct Now', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-                          ],
-                        ),
-                      ),
-                      const PopupMenuItem(
-                        value: 'edit',
-                        child: Row(
-                          children: [
-                            Icon(Icons.edit_rounded, size: 16, color: Colors.grey),
-                            SizedBox(width: 8),
-                            Text('Edit', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-                          ],
-                        ),
-                      ),
-                      const PopupMenuItem(
-                        value: 'delete',
-                        child: Row(
-                          children: [
-                            Icon(Icons.delete_outline_rounded, size: 16, color: AppTheme.dangerRed),
-                            SizedBox(width: 8),
-                            Text('Delete', style: TextStyle(fontWeight: FontWeight.w700, color: AppTheme.dangerRed, fontSize: 13)),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 
-  Widget _buildEmptyState(bool isDark) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 40.0),
-        child: Column(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF161C2A) : const Color(0xFFF1F5F9),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(Icons.schedule_rounded, size: 40, color: Colors.grey),
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              'No Scheduled Payments Found',
-              style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
-            ),
-            const SizedBox(height: 6),
-            const Text(
-              'Create daily, monthly, or annual recurring payments to automate your finances.',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12, color: Colors.grey),
-            ),
-            const SizedBox(height: 20),
-            ElevatedButton.icon(
-              onPressed: () => _showAddEditScheduleModal(context),
-              icon: const Icon(Icons.add_rounded, size: 18),
-              label: const Text('Add New Schedule', style: TextStyle(fontWeight: FontWeight.w800)),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.emeraldGreen,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-            ),
-          ],
+  Future<void> _processDueNow() async {
+    HapticFeedback.mediumImpact();
+    final count = await ref
+        .read(scheduledPaymentsProvider.notifier)
+        .processDuePayments();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            count > 0
+                ? 'Processed $count due ${count == 1 ? 'payment' : 'payments'}.'
+                : 'All schedules are up to date.',
+          ),
         ),
-      ),
-    );
+      );
+    }
   }
 
-  Future<void> _runScheduleInstantly(BuildContext context, ScheduledPayment schedule) async {
+  Future<void> _runScheduleInstantly(ScheduledPayment schedule) async {
     HapticFeedback.heavyImpact();
     final action = PendingPaymentAction(
       id: 'inst_${DateTime.now().millisecondsSinceEpoch}',
@@ -675,48 +126,1107 @@ class _ScheduledPaymentsPageState extends ConsumerState<ScheduledPaymentsPage> {
       createdAt: DateTime.now(),
     );
 
-    await ref.read(scheduledPaymentsProvider.notifier).approvePendingPayment(action);
+    await ref
+        .read(scheduledPaymentsProvider.notifier)
+        .approvePendingPayment(action);
 
-    if (context.mounted) {
+    if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Deducted ${schedule.amount.toStringAsFixed(2)} for ${schedule.title}'),
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: AppTheme.emeraldGreen,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          content: Text('Posted payment for "${schedule.title}".'),
         ),
       );
     }
   }
 
-  Future<void> _deleteSchedule(BuildContext context, ScheduledPayment schedule) async {
+  Future<void> _deleteSchedule(ScheduledPayment schedule) async {
+    HapticFeedback.lightImpact();
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Delete Schedule?'),
-        content: Text('Are you sure you want to delete "${schedule.title}"? This cannot be undone.'),
+        title: const Text(
+          'Delete Schedule?',
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
+        content: Text(
+          'Remove "${schedule.title}"? Past posted transactions will remain in history.',
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
           TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete', style: TextStyle(color: AppTheme.dangerRed)),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.dangerRed,
+              foregroundColor: Colors.white,
+              minimumSize: const Size(84, 42),
+            ),
+            child: const Text('Delete'),
           ),
         ],
       ),
     );
 
     if (confirmed == true) {
-      await ref.read(scheduledPaymentsProvider.notifier).deleteSchedule(schedule.id);
+      await ref
+          .read(scheduledPaymentsProvider.notifier)
+          .deleteSchedule(schedule.id);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('"${schedule.title}" deleted.')),
+        );
+      }
     }
   }
 
-  void _showAddEditScheduleModal(BuildContext context, {ScheduledPayment? existing}) {
+  void _showAddEditScheduleModal({ScheduledPayment? existing}) {
     HapticFeedback.lightImpact();
-    showModalBottomSheet(
+    showAppModalSheet<void>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => FastScheduleModal(existing: existing),
+      builder: (_) => FastScheduleModal(existing: existing),
+    );
+  }
+
+  void _showScheduleDetailSheet({
+    required ScheduledPayment schedule,
+    required AppCategory cat,
+    required Account acc,
+    required bool isDark,
+  }) {
+    HapticFeedback.selectionClick();
+    final emerald = isDark ? _kEmeraldDark : _kEmeraldLight;
+    final textPrimary =
+        isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
+    final textMuted =
+        isDark ? const Color(0xFF8B949E) : const Color(0xFF64748B);
+    final secondarySurface = AppModalSheet.secondarySurfaceColor(isDark);
+    final borderColor = AppModalSheet.borderColor(isDark);
+
+    showAppModalSheet<void>(
+      context: context,
+      builder: (ctx) => AppModalSheet(
+        includeKeyboardInset: false,
+        child: SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Header
+              Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: secondarySurface,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: borderColor),
+                    ),
+                    child: Icon(cat.icon, size: 20, color: textPrimary),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          schedule.title,
+                          style: TextStyle(
+                            fontSize: 16.5,
+                            fontWeight: FontWeight.w800,
+                            color: textPrimary,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${_frequencyLabel(schedule.frequency)} • ${schedule.isActive ? 'Active' : 'Paused'}',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: schedule.isActive ? emerald : textMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  CurrencyDisplay(
+                    amount: -schedule.amount,
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                      color: schedule.isActive ? AppTheme.dangerRed : textMuted,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+              Container(height: 1, color: borderColor),
+              const SizedBox(height: 12),
+
+              _buildDetailRow('Schedule', _scheduleTimingDetail(schedule), textPrimary, textMuted),
+              _buildDetailRow(
+                'Next Due',
+                DateFormat('dd MMM yyyy, HH:mm').format(schedule.nextDueAt),
+                textPrimary,
+                textMuted,
+              ),
+              _buildDetailRow('Pay From', acc.name, textPrimary, textMuted),
+              _buildDetailRow('Category', cat.name, textPrimary, textMuted),
+              _buildDetailRow(
+                'Execution',
+                schedule.isAutoDeduct ? 'Automatic Deduction' : 'Ask Before Posting',
+                textPrimary,
+                textMuted,
+              ),
+              const SizedBox(height: 18),
+
+              // 1-Tap Quick Actions Row
+              Row(
+                children: [
+                  Expanded(
+                    child: _buildSheetActionTile(
+                      icon: Icons.bolt_rounded,
+                      label: 'Pay Now',
+                      secondarySurface: emerald.withValues(alpha: 0.14),
+                      borderColor: emerald.withValues(alpha: 0.45),
+                      textColor: emerald,
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        _runScheduleInstantly(schedule);
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _buildSheetActionTile(
+                      icon: schedule.isActive
+                          ? Icons.pause_rounded
+                          : Icons.play_arrow_rounded,
+                      label: schedule.isActive ? 'Pause' : 'Resume',
+                      secondarySurface: secondarySurface,
+                      borderColor: borderColor,
+                      textColor: textPrimary,
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        ref
+                            .read(scheduledPaymentsProvider.notifier)
+                            .toggleActive(schedule.id, !schedule.isActive);
+                        Navigator.pop(ctx);
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _buildSheetActionTile(
+                      icon: Icons.edit_outlined,
+                      label: 'Edit',
+                      secondarySurface: secondarySurface,
+                      borderColor: borderColor,
+                      textColor: textPrimary,
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        _showAddEditScheduleModal(existing: schedule);
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _buildSheetActionTile(
+                      icon: Icons.delete_outline_rounded,
+                      label: 'Delete',
+                      secondarySurface:
+                          AppTheme.dangerRed.withValues(alpha: 0.10),
+                      borderColor: AppTheme.dangerRed.withValues(alpha: 0.35),
+                      textColor: AppTheme.dangerRed,
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        _deleteSchedule(schedule);
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDetailRow(
+    String label,
+    String value,
+    Color textPrimary,
+    Color textMuted,
+  ) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w500,
+              color: textMuted,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(
+              value,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: textPrimary,
+              ),
+              textAlign: TextAlign.end,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSheetActionTile({
+    required IconData icon,
+    required String label,
+    required Color secondarySurface,
+    required Color borderColor,
+    required Color textColor,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(13),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+        decoration: BoxDecoration(
+          color: secondarySurface,
+          borderRadius: BorderRadius.circular(13),
+          border: Border.all(color: borderColor),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 18, color: textColor),
+            const SizedBox(height: 4),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: textColor,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final state = ref.watch(scheduledPaymentsProvider);
+    final accounts = ref.watch(accountsProvider);
+    final categories = ref.watch(categoriesProvider);
+    final isPrivacyEnabled = ref.watch(privacyModeProvider);
+
+    final bgColor = isDark ? _kDarkBg : _kLightBg;
+    final cardColor = isDark ? _kDarkCard : _kLightCard;
+    final borderColor = isDark
+        ? Colors.white.withValues(alpha: 0.09)
+        : const Color(0xFFDCE3EC);
+    final textPrimary =
+        isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
+    final textMuted =
+        isDark ? const Color(0xFF8B949E) : const Color(0xFF64748B);
+    final emerald = isDark ? _kEmeraldDark : _kEmeraldLight;
+
+    // Compute Estimated Monthly Recurring Commitment across active schedules
+    double monthlyEstimate = 0.0;
+    int activeCount = 0;
+    ScheduledPayment? nextUpcoming;
+
+    for (final s in state.schedules) {
+      if (!s.isActive) continue;
+      activeCount++;
+      if (nextUpcoming == null || s.nextDueAt.isBefore(nextUpcoming.nextDueAt)) {
+        nextUpcoming = s;
+      }
+      switch (s.frequency) {
+        case 'DAILY':
+          monthlyEstimate += s.amount * 30;
+          break;
+        case 'MONTHLY':
+          monthlyEstimate += s.amount;
+          break;
+        case 'ANNUALLY':
+          monthlyEstimate += s.amount / 12;
+          break;
+        default:
+          break;
+      }
+    }
+
+    final filteredSchedules = state.schedules.where((s) {
+      if (_selectedFilter == 'ALL') return true;
+      return s.frequency == _selectedFilter;
+    }).toList();
+
+    final activeList = filteredSchedules.where((s) => s.isActive).toList()
+      ..sort((a, b) => a.nextDueAt.compareTo(b.nextDueAt));
+    final inactiveList = filteredSchedules.where((s) => !s.isActive).toList();
+
+    final bottomClearance = MediaQuery.viewPaddingOf(context).bottom + 108;
+
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) {
+          if (context.canPop()) {
+            context.pop();
+          } else {
+            context.go('/dashboard');
+          }
+        }
+      },
+      child: Scaffold(
+        backgroundColor: bgColor,
+        appBar: AppBar(
+          backgroundColor: bgColor,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          leading: const AppBackButton(),
+          title: Text(
+            'Schedules',
+            style: TextStyle(
+              fontSize: 19,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.4,
+              color: textPrimary,
+            ),
+          ),
+          actions: [
+            _buildHeaderIconButton(
+              icon: isPrivacyEnabled
+                  ? AppIcons.privacyHidden
+                  : AppIcons.privacyVisible,
+              tooltip: isPrivacyEnabled ? 'Show Amounts' : 'Hide Amounts',
+              cardColor: cardColor,
+              borderColor: borderColor,
+              iconColor: textPrimary,
+              onTap: () {
+                HapticFeedback.selectionClick();
+                ref.read(privacyModeProvider.notifier).togglePrivacyMode();
+              },
+            ),
+            const SizedBox(width: 16),
+          ],
+        ),
+        body: ResponsiveCenter(
+          child: RefreshIndicator(
+            onRefresh: _onRefresh,
+            color: emerald,
+            backgroundColor: cardColor,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(
+                parent: BouncingScrollPhysics(),
+              ),
+              padding: EdgeInsets.fromLTRB(20, 8, 20, bottomClearance),
+              children: [
+                // Pending Approvals Banner (if any)
+                if (state.pendingActions.isNotEmpty) ...[
+                  _buildPendingApprovalsCard(
+                    actions: state.pendingActions,
+                    isDark: isDark,
+                    cardColor: cardColor,
+                    borderColor: borderColor,
+                    textPrimary: textPrimary,
+                    textMuted: textMuted,
+                    emerald: emerald,
+                  ),
+                  const SizedBox(height: 14),
+                ],
+
+                // Compact 1-Line Monthly Recurring Strip
+                if (activeCount > 0) ...[
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 11,
+                    ),
+                    decoration: BoxDecoration(
+                      color: cardColor,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: borderColor),
+                    ),
+                    child: Row(
+                      children: [
+                        Text(
+                          'Monthly Est.',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: textMuted,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        CurrencyDisplay(
+                          amount: monthlyEstimate,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                            color: textPrimary,
+                          ),
+                        ),
+                        const Spacer(),
+                        if (nextUpcoming != null)
+                          Text(
+                            'Next: ${_relativeDueLabel(nextUpcoming)}',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: emerald,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+
+                // Thumb-Friendly Primary Actions
+                Row(
+                  children: [
+                    Expanded(
+                      child: AppActionButton(
+                        icon: Icons.add_rounded,
+                        label: 'New Schedule',
+                        isPrimary: true,
+                        onTap: () => _showAddEditScheduleModal(),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: AppActionButton(
+                        icon: Icons.bolt_rounded,
+                        label: 'Process Due',
+                        onTap: _processDueNow,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+
+                // Frequency Filter Strip
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  physics: const BouncingScrollPhysics(),
+                  child: Row(
+                    children: [
+                      _buildFilterPill(
+                        key: 'ALL',
+                        label: 'All (${state.schedules.length})',
+                        isDark: isDark,
+                        cardColor: cardColor,
+                        borderColor: borderColor,
+                        textMuted: textMuted,
+                      ),
+                      _buildFilterPill(
+                        key: 'MONTHLY',
+                        label: 'Monthly',
+                        isDark: isDark,
+                        cardColor: cardColor,
+                        borderColor: borderColor,
+                        textMuted: textMuted,
+                      ),
+                      _buildFilterPill(
+                        key: 'ONE_TIME',
+                        label: 'One-Time',
+                        isDark: isDark,
+                        cardColor: cardColor,
+                        borderColor: borderColor,
+                        textMuted: textMuted,
+                      ),
+                      _buildFilterPill(
+                        key: 'DAILY',
+                        label: 'Daily',
+                        isDark: isDark,
+                        cardColor: cardColor,
+                        borderColor: borderColor,
+                        textMuted: textMuted,
+                      ),
+                      _buildFilterPill(
+                        key: 'ANNUALLY',
+                        label: 'Annually',
+                        isDark: isDark,
+                        cardColor: cardColor,
+                        borderColor: borderColor,
+                        textMuted: textMuted,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 18),
+
+                // Schedules Lists
+                if (filteredSchedules.isEmpty)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 42,
+                    ),
+                    decoration: BoxDecoration(
+                      color: cardColor,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: borderColor),
+                    ),
+                    child: Column(
+                      children: [
+                        Container(
+                          width: 48,
+                          height: 48,
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? Colors.white.withValues(alpha: 0.05)
+                                : const Color(0xFFF1F5F9),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: borderColor),
+                          ),
+                          child: Icon(
+                            Icons.event_repeat_rounded,
+                            size: 22,
+                            color: textMuted,
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        Text(
+                          'No Scheduled Payments',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Automate rent, subscriptions, or bills so you never miss a payment.',
+                          style: TextStyle(fontSize: 12.5, color: textMuted),
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
+                    ),
+                  )
+                else ...[
+                  if (activeList.isNotEmpty) ...[
+                    _buildSectionHeader(
+                      title: 'UPCOMING & ACTIVE',
+                      count: activeList.length,
+                      textMuted: textMuted,
+                    ),
+                    const SizedBox(height: 8),
+                    _buildSchedulesGroupCard(
+                      items: activeList,
+                      accounts: accounts,
+                      categories: categories,
+                      isDark: isDark,
+                      cardColor: cardColor,
+                      borderColor: borderColor,
+                      textPrimary: textPrimary,
+                      textMuted: textMuted,
+                      emerald: emerald,
+                    ),
+                    const SizedBox(height: 20),
+                  ],
+                  if (inactiveList.isNotEmpty) ...[
+                    _buildSectionHeader(
+                      title: 'PAUSED & COMPLETED',
+                      count: inactiveList.length,
+                      textMuted: textMuted,
+                    ),
+                    const SizedBox(height: 8),
+                    _buildSchedulesGroupCard(
+                      items: inactiveList,
+                      accounts: accounts,
+                      categories: categories,
+                      isDark: isDark,
+                      cardColor: cardColor,
+                      borderColor: borderColor,
+                      textPrimary: textPrimary,
+                      textMuted: textMuted,
+                      emerald: emerald,
+                    ),
+                  ],
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeaderIconButton({
+    required IconData icon,
+    required String tooltip,
+    required Color cardColor,
+    required Color borderColor,
+    required Color iconColor,
+    required VoidCallback onTap,
+  }) {
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(11),
+        child: Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: cardColor,
+            borderRadius: BorderRadius.circular(11),
+            border: Border.all(color: borderColor),
+          ),
+          child: Icon(icon, size: 18, color: iconColor),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPendingApprovalsCard({
+    required List<PendingPaymentAction> actions,
+    required bool isDark,
+    required Color cardColor,
+    required Color borderColor,
+    required Color textPrimary,
+    required Color textMuted,
+    required Color emerald,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: AppTheme.goldAccent.withValues(alpha: 0.45),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.pending_actions_rounded,
+                size: 16,
+                color: AppTheme.goldAccent,
+              ),
+              const SizedBox(width: 8),
+              Text(
+                'AWAITING CONFIRMATION (${actions.length})',
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.7,
+                  color: AppTheme.goldAccent,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          ...List.generate(actions.length, (idx) {
+            final action = actions[idx];
+            final isLast = idx == actions.length - 1;
+            return Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              action.title,
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                                color: textPrimary,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            Text(
+                              'Due ${DateFormat('dd MMM').format(action.dueDate)} • ${_frequencyLabel(action.frequency)}',
+                              style: TextStyle(fontSize: 11, color: textMuted),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      CurrencyDisplay(
+                        amount: -action.amount,
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.dangerRed,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      InkWell(
+                        onTap: () async {
+                          HapticFeedback.mediumImpact();
+                          await ref
+                              .read(scheduledPaymentsProvider.notifier)
+                              .approvePendingPayment(action);
+                        },
+                        borderRadius: BorderRadius.circular(9),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 11,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: emerald,
+                            borderRadius: BorderRadius.circular(9),
+                          ),
+                          child: const Text(
+                            'Post',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      InkWell(
+                        onTap: () async {
+                          HapticFeedback.lightImpact();
+                          await ref
+                              .read(scheduledPaymentsProvider.notifier)
+                              .skipPendingPayment(action);
+                        },
+                        borderRadius: BorderRadius.circular(9),
+                        child: Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? Colors.white.withValues(alpha: 0.06)
+                                : const Color(0xFFF1F5F9),
+                            borderRadius: BorderRadius.circular(9),
+                          ),
+                          child: Icon(
+                            Icons.close_rounded,
+                            size: 15,
+                            color: textMuted,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (!isLast) Container(height: 1, color: borderColor),
+              ],
+            );
+          }),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFilterPill({
+    required String key,
+    required String label,
+    required bool isDark,
+    required Color cardColor,
+    required Color borderColor,
+    required Color textMuted,
+  }) {
+    final isSelected = _selectedFilter == key;
+    final activeBg = isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
+    final activeFg = isDark ? const Color(0xFF0B0D10) : Colors.white;
+
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: () {
+          HapticFeedback.selectionClick();
+          setState(() => _selectedFilter = key);
+        },
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 140),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          decoration: BoxDecoration(
+            color: isSelected ? activeBg : cardColor,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: isSelected ? activeBg : borderColor),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+              color: isSelected ? activeFg : textMuted,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSectionHeader({
+    required String title,
+    required int count,
+    required Color textMuted,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            title,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.8,
+              color: textMuted,
+            ),
+          ),
+          Text(
+            '$count ${count == 1 ? 'schedule' : 'schedules'}',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: textMuted,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSchedulesGroupCard({
+    required List<ScheduledPayment> items,
+    required List<Account> accounts,
+    required List<AppCategory> categories,
+    required bool isDark,
+    required Color cardColor,
+    required Color borderColor,
+    required Color textPrimary,
+    required Color textMuted,
+    required Color emerald,
+  }) {
+    return Container(
+      decoration: BoxDecoration(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: borderColor),
+        boxShadow: isDark
+            ? null
+            : [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.03),
+                  blurRadius: 12,
+                  offset: const Offset(0, 3),
+                ),
+              ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(19),
+        child: Column(
+          children: List.generate(items.length, (index) {
+            final schedule = items[index];
+            final isLast = index == items.length - 1;
+            final cat = categories.firstWhere(
+              (c) => c.id == schedule.categoryId,
+              orElse: () => AppCategory(
+                id: '',
+                name: 'General',
+                icon: Icons.payments_rounded,
+                spent: 0,
+                budget: 0,
+                color: emerald,
+                categoryType: 'EXPENSE',
+              ),
+            );
+            final acc = accounts.firstWhere(
+              (a) => a.id == schedule.accountId,
+              orElse: () => Account(
+                id: '',
+                name: 'Primary Account',
+                balance: 0,
+                type: 'checking',
+                color: Colors.grey,
+              ),
+            );
+
+            final dueLabel = _relativeDueLabel(schedule);
+            final isDueNow = dueLabel == 'Due today' || dueLabel == 'Overdue';
+
+            return Column(
+              children: [
+                Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: () => _showScheduleDetailSheet(
+                      schedule: schedule,
+                      cat: cat,
+                      acc: acc,
+                      isDark: isDark,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 14,
+                      ),
+                      child: Row(
+                        children: [
+                          // Monochrome Icon Box
+                          Container(
+                            width: 42,
+                            height: 42,
+                            decoration: BoxDecoration(
+                              color: isDark
+                                  ? Colors.white.withValues(alpha: 0.05)
+                                  : const Color(0xFFF4F6F9),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: borderColor),
+                            ),
+                            child: Icon(
+                              cat.icon,
+                              size: 19,
+                              color: schedule.isActive ? textPrimary : textMuted,
+                            ),
+                          ),
+                          const SizedBox(width: 13),
+
+                          // Title, Account & Recurrence
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        schedule.title,
+                                        style: TextStyle(
+                                          fontSize: 14.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: schedule.isActive
+                                              ? textPrimary
+                                              : textMuted,
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 5.5,
+                                        vertical: 1.5,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: isDark
+                                            ? Colors.white
+                                                .withValues(alpha: 0.07)
+                                            : const Color(0xFFF1F5F9),
+                                        borderRadius: BorderRadius.circular(5),
+                                      ),
+                                      child: Text(
+                                        schedule.isAutoDeduct ? 'Auto' : 'Ask',
+                                        style: TextStyle(
+                                          fontSize: 9.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: textMuted,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '${acc.name} • ${_frequencyLabel(schedule.frequency)}',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    color: textMuted,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+
+                          // Amount & Countdown
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              CurrencyDisplay(
+                                amount: -schedule.amount,
+                                style: TextStyle(
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: schedule.isActive
+                                      ? AppTheme.dangerRed
+                                      : textMuted,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                dueLabel,
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: isDueNow
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                  color: isDueNow ? emerald : textMuted,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(width: 4),
+                          Icon(
+                            Icons.chevron_right_rounded,
+                            size: 18,
+                            color: textMuted.withValues(alpha: 0.6),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                if (!isLast)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 71, right: 16),
+                    child: Container(height: 1, color: borderColor),
+                  ),
+              ],
+            );
+          }),
+        ),
+      ),
     );
   }
 }

@@ -6,10 +6,13 @@ class Account {
   final String id;
   final String name;
   final double balance;
-  final String type; // 'checking' | 'savings' | 'credit' | 'cash' | 'loan'
+  final String type; // 'checking' | 'savings' | 'credit' | 'cash'
   final Color color;
   final bool isDefault;
   final bool isSystem;
+  final double creditLimit;
+  final int? statementDay; // 1–31
+  final int? dueDay; // 1–31
 
   Account({
     required this.id,
@@ -19,7 +22,56 @@ class Account {
     required this.color,
     this.isDefault = false,
     this.isSystem = false,
+    this.creditLimit = 0.0,
+    this.statementDay,
+    this.dueDay,
   });
+
+  bool get isCreditCard => type == 'credit';
+
+  /// Amount currently owed on a credit card (positive number).
+  /// Since expenses subtract from balance, negative balance = owed debt.
+  double get creditUsed =>
+      isCreditCard ? (balance < 0 ? balance.abs() : 0.0) : 0.0;
+
+  /// Remaining available credit when [creditLimit] > 0.
+  double get availableCredit {
+    if (!isCreditCard || creditLimit <= 0) return 0.0;
+    return (creditLimit - creditUsed).clamp(0.0, double.infinity);
+  }
+
+  /// Credit utilization ratio in [0.0, 1.0].
+  double get creditUtilization {
+    if (!isCreditCard || creditLimit <= 0) return 0.0;
+    return (creditUsed / creditLimit).clamp(0.0, 1.0);
+  }
+
+  /// Computes the next upcoming due date from [dueDay] (1–31).
+  DateTime? get nextDueDate {
+    if (!isCreditCard || dueDay == null) return null;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    int clampDay(int year, int month, int day) {
+      final lastDayOfMonth = DateTime(year, month + 1, 0).day;
+      return day.clamp(1, lastDayOfMonth);
+    }
+
+    final thisMonthDue = DateTime(
+      today.year,
+      today.month,
+      clampDay(today.year, today.month, dueDay!),
+    );
+    if (!thisMonthDue.isBefore(today)) {
+      return thisMonthDue;
+    }
+    final nextMonthYear = today.month == 12 ? today.year + 1 : today.year;
+    final nextMonth = today.month == 12 ? 1 : today.month + 1;
+    return DateTime(
+      nextMonthYear,
+      nextMonth,
+      clampDay(nextMonthYear, nextMonth, dueDay!),
+    );
+  }
 
   Account copyWith({
     String? id,
@@ -29,6 +81,11 @@ class Account {
     Color? color,
     bool? isDefault,
     bool? isSystem,
+    double? creditLimit,
+    int? statementDay,
+    bool clearStatementDay = false,
+    int? dueDay,
+    bool clearDueDay = false,
   }) {
     return Account(
       id: id ?? this.id,
@@ -38,6 +95,10 @@ class Account {
       color: color ?? this.color,
       isDefault: isDefault ?? this.isDefault,
       isSystem: isSystem ?? this.isSystem,
+      creditLimit: creditLimit ?? this.creditLimit,
+      statementDay:
+          clearStatementDay ? null : (statementDay ?? this.statementDay),
+      dueDay: clearDueDay ? null : (dueDay ?? this.dueDay),
     );
   }
 
@@ -50,6 +111,9 @@ class Account {
       'color': color.toARGB32(),
       'is_default': isDefault ? 1 : 0,
       'is_system': isSystem ? 1 : 0,
+      'credit_limit': creditLimit,
+      'statement_day': statementDay,
+      'due_day': dueDay,
     };
   }
 
@@ -62,6 +126,9 @@ class Account {
       color: Color(map['color'] as int),
       isDefault: map['is_default'] == 1 || map['is_default'] == true,
       isSystem: map['is_system'] == 1 || map['is_system'] == true,
+      creditLimit: (map['credit_limit'] as num?)?.toDouble() ?? 0.0,
+      statementDay: (map['statement_day'] as num?)?.toInt(),
+      dueDay: (map['due_day'] as num?)?.toInt(),
     );
   }
 }
@@ -132,6 +199,9 @@ class AccountsNotifier extends StateNotifier<List<Account>> {
     String type,
     Color color, {
     bool isDefault = false,
+    double creditLimit = 0.0,
+    int? statementDay,
+    int? dueDay,
   }) async {
     final willBeDefault = isDefault || state.isEmpty;
     final newAccount = Account(
@@ -142,6 +212,9 @@ class AccountsNotifier extends StateNotifier<List<Account>> {
       color: color,
       isDefault: willBeDefault,
       isSystem: false,
+      creditLimit: type == 'credit' ? creditLimit : 0.0,
+      statementDay: type == 'credit' ? statementDay : null,
+      dueDay: type == 'credit' ? dueDay : null,
     );
 
     if (willBeDefault && state.isNotEmpty) {
@@ -168,6 +241,11 @@ class AccountsNotifier extends StateNotifier<List<Account>> {
     required Color color,
     double? balance,
     bool? isDefault,
+    double? creditLimit,
+    int? statementDay,
+    bool clearStatementDay = false,
+    int? dueDay,
+    bool clearDueDay = false,
   }) async {
     final existingIndex = state.indexWhere((acc) => acc.id == id);
     if (existingIndex == -1) return;
@@ -175,6 +253,15 @@ class AccountsNotifier extends StateNotifier<List<Account>> {
     final existing = state[existingIndex];
     final bool updatedDefault = isDefault ?? existing.isDefault;
     final double updatedBalance = balance ?? existing.balance;
+    final bool isCredit = type == 'credit';
+    final double updatedCreditLimit =
+        isCredit ? (creditLimit ?? existing.creditLimit) : 0.0;
+    final int? updatedStatementDay = !isCredit || clearStatementDay
+        ? null
+        : (statementDay ?? existing.statementDay);
+    final int? updatedDueDay = !isCredit || clearDueDay
+        ? null
+        : (dueDay ?? existing.dueDay);
 
     final updated = existing.copyWith(
       name: name,
@@ -182,6 +269,11 @@ class AccountsNotifier extends StateNotifier<List<Account>> {
       color: color,
       balance: updatedBalance,
       isDefault: updatedDefault,
+      creditLimit: updatedCreditLimit,
+      statementDay: updatedStatementDay,
+      clearStatementDay: updatedStatementDay == null,
+      dueDay: updatedDueDay,
+      clearDueDay: updatedDueDay == null,
     );
 
     final Map<String, dynamic> dbData = {
@@ -191,6 +283,9 @@ class AccountsNotifier extends StateNotifier<List<Account>> {
       'balance': updatedBalance,
       'is_default': updatedDefault ? 1 : 0,
       'is_system': existing.isSystem ? 1 : 0,
+      'credit_limit': updatedCreditLimit,
+      'statement_day': updatedStatementDay,
+      'due_day': updatedDueDay,
     };
 
     if (updatedDefault && !existing.isDefault) {

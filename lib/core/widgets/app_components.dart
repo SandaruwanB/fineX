@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
-import '../constants/app_icons.dart';
+import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import '../theme/app_theme.dart';
 
-/// Consistent AppBar leading drawer menu button used across all main screens.
-class AppDrawerMenuButton extends StatelessWidget {
-  final GlobalKey<ScaffoldState> scaffoldKey;
+/// Minimalist AppBar back button used on module sub-pages to return to Overview.
+class AppBackButton extends StatelessWidget {
+  final VoidCallback? onTap;
 
-  const AppDrawerMenuButton({super.key, required this.scaffoldKey});
+  const AppBackButton({super.key, this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -15,7 +16,16 @@ class AppDrawerMenuButton extends StatelessWidget {
       padding: const EdgeInsets.only(left: 16.0),
       child: Center(
         child: InkWell(
-          onTap: () => scaffoldKey.currentState?.openDrawer(),
+          onTap: () {
+            HapticFeedback.selectionClick();
+            if (onTap != null) {
+              onTap!();
+            } else if (context.canPop()) {
+              context.pop();
+            } else {
+              context.go('/dashboard');
+            }
+          },
           borderRadius: BorderRadius.circular(12),
           child: Container(
             padding: const EdgeInsets.all(8),
@@ -25,8 +35,8 @@ class AppDrawerMenuButton extends StatelessWidget {
               border: Border.all(color: AppTheme.border(isDark)),
             ),
             child: Icon(
-              AppIcons.menu,
-              size: 20,
+              Icons.arrow_back_rounded,
+              size: 19,
               color: AppTheme.textPrimary(isDark),
             ),
           ),
@@ -172,13 +182,184 @@ class AppSheetHandle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Center(
       child: Container(
-        width: 40,
+        width: 36,
         height: 4,
         decoration: BoxDecoration(
-          color: Colors.grey.withValues(alpha: 0.3),
-          borderRadius: BorderRadius.circular(10),
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.18)
+              : const Color(0xFF94A3B8).withValues(alpha: 0.55),
+          borderRadius: BorderRadius.circular(99),
+        ),
+      ),
+    );
+  }
+}
+
+/// Shows a unified neo-minimalist modal bottom sheet on the root navigator
+/// (always above the floating launcher dock) with a consistent dimmed barrier.
+Future<T?> showAppModalSheet<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  bool isScrollControlled = true,
+  bool isDismissible = true,
+  bool enableDrag = true,
+}) {
+  return showModalBottomSheet<T>(
+    context: context,
+    useRootNavigator: true,
+    isScrollControlled: isScrollControlled,
+    isDismissible: isDismissible,
+    enableDrag: enableDrag,
+    backgroundColor: Colors.transparent,
+    barrierColor: Colors.black.withValues(alpha: 0.52),
+    builder: builder,
+  );
+}
+
+/// Unified neo-minimalist bottom sheet container shared across all modals.
+///
+/// Guarantees consistent dark/light surfaces, 28px top radius, 1px top hairline
+/// border, standard drag handle, max-height cap, and automatic keyboard +
+/// bottom system navigation bar safe clearance.
+class AppModalSheet extends StatelessWidget {
+  final Widget child;
+  final EdgeInsetsGeometry? padding;
+  final double maxHeightFactor;
+  final bool showHandle;
+  final bool includeKeyboardInset;
+
+  const AppModalSheet({
+    super.key,
+    required this.child,
+    this.padding,
+    this.maxHeightFactor = 0.92,
+    this.showHandle = true,
+    this.includeKeyboardInset = true,
+  });
+
+  static Color surfaceColor(bool isDark) =>
+      isDark ? const Color(0xFF14171D) : Colors.white;
+
+  static Color borderColor(bool isDark) => isDark
+      ? Colors.white.withValues(alpha: 0.10)
+      : const Color(0xFFDCE3EC);
+
+  static Color secondarySurfaceColor(bool isDark) => isDark
+      ? Colors.white.withValues(alpha: 0.05)
+      : const Color(0xFFF4F6F9);
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final viewInsetsBottom =
+        includeKeyboardInset ? MediaQuery.viewInsetsOf(context).bottom : 0.0;
+    final viewPaddingBottom = MediaQuery.viewPaddingOf(context).bottom;
+    final bottomSafe = viewInsetsBottom > 0
+        ? viewInsetsBottom + 16.0
+        : viewPaddingBottom + 20.0;
+
+    final resolvedPadding = padding ??
+        EdgeInsets.fromLTRB(22, showHandle ? 12 : 20, 22, bottomSafe);
+
+    return Container(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * maxHeightFactor,
+      ),
+      decoration: BoxDecoration(
+        color: surfaceColor(isDark),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        border: Border(
+          top: BorderSide(color: borderColor(isDark), width: 1),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.55 : 0.14),
+            blurRadius: 28,
+            offset: const Offset(0, -6),
+          ),
+        ],
+      ),
+      padding: resolvedPadding,
+      child: showHandle
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const AppSheetHandle(),
+                const SizedBox(height: 16),
+                Flexible(child: child),
+              ],
+            )
+          : child,
+    );
+  }
+}
+
+/// Unified thumb-friendly action button shared across Accounts, Categories,
+/// and Schedules so primary "Add ..." and secondary actions look identical.
+class AppActionButton extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool isPrimary;
+
+  const AppActionButton({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.isPrimary = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final emerald = isDark ? const Color(0xFF10B981) : const Color(0xFF059669);
+    final cardColor = isDark ? const Color(0xFF14171D) : Colors.white;
+    final borderColor = isDark
+        ? Colors.white.withValues(alpha: 0.09)
+        : const Color(0xFFDCE3EC);
+    final textPrimary =
+        isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
+
+    final bg = isPrimary ? emerald.withValues(alpha: 0.13) : cardColor;
+    final border = isPrimary ? emerald.withValues(alpha: 0.48) : borderColor;
+    final fg = isPrimary ? emerald : textPrimary;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          height: 46,
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: border),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 18, color: fg),
+              const SizedBox(width: 7),
+              Flexible(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: fg,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

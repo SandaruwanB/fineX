@@ -4,12 +4,14 @@
 <dict>
 	<key>NSFaceIDUsageDescription</key>
 	<string>We use Face ID to quickly and securely unlock fineX and protect your financial details.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Allow fineX to access your photo library to set a local profile picture.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Finex</string>
+	<string>fineX</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
