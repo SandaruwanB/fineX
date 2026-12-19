@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/responsive_layout.dart';
 import '../auth_provider.dart';
 import '../../../core/services/local_auth_service.dart';
 
@@ -20,24 +21,22 @@ class BiometricsSetupPage extends ConsumerWidget {
       if (success) {
         await authNotifier.setBiometricsEnabled(true);
       }
-      // Navigate to Dashboard
       authNotifier.authenticateSession(true);
     }
 
     void skipBiometrics() {
-      // Just mark authenticated to enter dashboard
       authNotifier.authenticateSession(true);
     }
 
     return Scaffold(
       body: SafeArea(
-        child: Padding(
+        child: ResponsiveScrollView(
+          maxWidth: AppBreakpoints.maxFormWidth,
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               const Spacer(),
-              // Double icon indicator (Fingerprint + Face ID)
               Container(
                 width: 140,
                 height: 140,
@@ -82,7 +81,6 @@ class BiometricsSetupPage extends ConsumerWidget {
                 ).textTheme.bodyMedium?.copyWith(fontSize: 15, height: 1.5),
               ),
               const Spacer(),
-              // Action Buttons
               Column(
                 children: [
                   ElevatedButton(

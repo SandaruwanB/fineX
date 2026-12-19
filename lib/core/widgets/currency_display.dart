@@ -1,54 +1,69 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../services/preference_service.dart';
+import '../services/number_format_service.dart';
 import '../constants/currencies.dart';
 
 class CurrencyDisplay extends ConsumerWidget {
   final double amount;
   final TextStyle? style;
   final bool showSign;
+  final bool withSymbol;
+  final bool fitScale;
 
   const CurrencyDisplay({
     super.key,
     required this.amount,
     this.style,
     this.showSign = true,
+    this.withSymbol = true,
+    this.fitScale = false,
   });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isPrivacyEnabled = ref.watch(privacyModeProvider);
     final baseCurrency = ref.watch(baseCurrencyProvider);
-    final textStyle = style ?? Theme.of(context).textTheme.bodyMedium;
+    final separatorFormat = ref.watch(numberSeparatorFormatProvider);
+    final decimalDigits = ref.watch(decimalDigitsProvider);
+    final withSpace = ref.watch(currencySpacingProvider);
+    final baseStyle = style ?? Theme.of(context).textTheme.bodyMedium;
+    final textStyle = baseStyle?.copyWith(
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
 
     final symbol = worldCurrencies[baseCurrency] ?? '\$';
 
+    final String displayText;
     if (isPrivacyEnabled) {
-      return Text(
-        showSign ? '$symbol ••••' : '••••',
-        style: textStyle?.copyWith(letterSpacing: 2),
+      final space = withSpace ? ' ' : '';
+      displayText = showSign && withSymbol ? '$symbol$space••••' : '••••';
+    } else {
+      displayText = NumberFormatService.formatAmount(
+        amount: amount,
+        separatorFormat: separatorFormat,
+        decimalDigits: decimalDigits,
+        withSpace: withSpace,
+        currencySymbol: withSymbol ? symbol : null,
+        showSign: showSign,
       );
     }
 
-    final isNegative = amount < 0;
-    final absAmount = amount.abs();
-    
-    // Simple manual formatter for commas and decimals
-    final parts = absAmount.toStringAsFixed(2).split('.');
-    final integerPart = parts[0];
-    final decimalPart = parts[1];
-
-    final formattedInteger = integerPart.replaceAllMapped(
-      RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
-      (Match m) => '${m[1]},',
+    final textWidget = Text(
+      displayText,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: isPrivacyEnabled ? textStyle?.copyWith(letterSpacing: 2) : textStyle,
     );
 
-    final formattedAmount = '$symbol$formattedInteger.$decimalPart';
-    final signStr = isNegative ? '-' : '';
+    if (fitScale) {
+      return FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: textWidget,
+      );
+    }
 
-    return Text(
-      showSign ? '$signStr$formattedAmount' : '$signStr$formattedInteger.$decimalPart',
-      style: textStyle,
-    );
+    return textWidget;
   }
 }

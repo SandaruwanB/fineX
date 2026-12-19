@@ -11,17 +11,24 @@ class TransactionsNotifier extends StateNotifier<List<Transaction>> {
   }
 
   Future<void> loadTransactions() async {
-    final txList = await DbHelper.getTransactions();
-    final List<Transaction> transactions = [];
+    // Bulk-fetch transactions and splits in 2 queries instead of N+1 queries
+    final results = await Future.wait([
+      DbHelper.getTransactions(),
+      DbHelper.getAllTransactionSplits(),
+    ]);
+    final txList = results[0];
+    final allSplits = results[1];
 
-    for (var txMap in txList) {
-      final txId = txMap['id'] as String;
-      final splitsList = await DbHelper.getTransactionSplits(txId);
-      final splits = splitsList.map((item) => TransactionSplit.fromMap(item)).toList();
-      transactions.add(Transaction.fromMap(txMap, splits: splits));
+    final Map<String, List<TransactionSplit>> splitsByTxId = {};
+    for (final splitMap in allSplits) {
+      final split = TransactionSplit.fromMap(splitMap);
+      splitsByTxId.putIfAbsent(split.transactionId, () => []).add(split);
     }
 
-    state = transactions;
+    state = txList.map((txMap) {
+      final txId = txMap['id'] as String;
+      return Transaction.fromMap(txMap, splits: splitsByTxId[txId] ?? const []);
+    }).toList();
   }
 
   Future<void> addTransaction({
@@ -35,9 +42,27 @@ class TransactionsNotifier extends StateNotifier<List<Transaction>> {
     required double exchangeRate,
     required DateTime timestamp,
     String? description,
+    bool isTaxDeductible = false,
     List<TransactionSplit> splits = const [],
   }) async {
-    final transactionId = DateTime.now().millisecondsSinceEpoch.toString();
+    final transactionId = DateTime.now().microsecondsSinceEpoch.toString();
+    final mappedSplits =
+        splits.map((s) => s.copyWith(transactionId: transactionId)).toList();
+    final effectiveSplits = mappedSplits.isNotEmpty
+        ? mappedSplits
+        : (categoryId != null
+            ? [
+                TransactionSplit(
+                  id: '${transactionId}_default_split',
+                  transactionId: transactionId,
+                  categoryId: categoryId,
+                  amount: amount,
+                  flowDirection: flowDirection,
+                  description: description,
+                ),
+              ]
+            : const <TransactionSplit>[]);
+
     final transaction = Transaction(
       id: transactionId,
       flowDirection: flowDirection,
@@ -50,36 +75,93 @@ class TransactionsNotifier extends StateNotifier<List<Transaction>> {
       exchangeRate: exchangeRate,
       timestamp: timestamp,
       description: description,
+      isTaxDeductible: isTaxDeductible,
+      splits: effectiveSplits,
     );
 
-    // Map the generated transaction ID to child splits
-    final mappedSplits = splits.map((s) => s.copyWith(transactionId: transactionId)).toList();
-
-    // Trigger SQLite database insert with balance reconciliation updates
     await DbHelper.insertTransactionWithReconciliation(
       transaction.toMap(),
       mappedSplits.map((s) => s.toMap()).toList(),
     );
 
-    // Refresh transaction logs
-    await loadTransactions();
+    // Patch in-memory state immediately (descending by timestamp) to avoid full-table reload
+    final updated = [transaction, ...state]
+      ..sort((a, b) => b.timestamp.compareTo(a.timestamp));
+    state = updated;
 
-    // Force accounts provider to reload updated balances
+    await _ref.read(accountsProvider.notifier).loadAccounts();
+  }
+
+  Future<void> updateTransaction({
+    required String id,
+    required String flowDirection,
+    required String transactionType,
+    required double amount,
+    String? categoryId,
+    required String accountId,
+    String? transferTargetAccountId,
+    required double baseCurrencyAmount,
+    required double exchangeRate,
+    required DateTime timestamp,
+    String? description,
+    bool isTaxDeductible = false,
+    List<TransactionSplit> splits = const [],
+  }) async {
+    final mappedSplits =
+        splits.map((s) => s.copyWith(transactionId: id)).toList();
+    final effectiveSplits = mappedSplits.isNotEmpty
+        ? mappedSplits
+        : (categoryId != null
+            ? [
+                TransactionSplit(
+                  id: '${id}_default_split',
+                  transactionId: id,
+                  categoryId: categoryId,
+                  amount: amount,
+                  flowDirection: flowDirection,
+                  description: description,
+                ),
+              ]
+            : const <TransactionSplit>[]);
+
+    final transaction = Transaction(
+      id: id,
+      flowDirection: flowDirection,
+      transactionType: transactionType,
+      amount: amount,
+      categoryId: categoryId,
+      accountId: accountId,
+      transferTargetAccountId: transferTargetAccountId,
+      baseCurrencyAmount: baseCurrencyAmount,
+      exchangeRate: exchangeRate,
+      timestamp: timestamp,
+      description: description,
+      isTaxDeductible: isTaxDeductible,
+      splits: effectiveSplits,
+    );
+
+    await DbHelper.updateTransactionWithReconciliation(
+      transaction.toMap(),
+      mappedSplits.map((s) => s.toMap()).toList(),
+    );
+
+    // Patch in-memory state immediately instead of reloading all rows
+    final updated = state.map((tx) => tx.id == id ? transaction : tx).toList()
+      ..sort((a, b) => b.timestamp.compareTo(a.timestamp));
+    state = updated;
+
     await _ref.read(accountsProvider.notifier).loadAccounts();
   }
 
   Future<void> deleteTransaction(String id) async {
-    // Trigger SQLite database deletion with reverse balance reconciliation
-    await DbHelper.deleteTransactionWithReconciliation(id);
-    
-    // Refresh transaction logs
-    await loadTransactions();
+    // Optimistically remove synchronously so Dismissible widgets leave the tree immediately
+    state = state.where((tx) => tx.id != id).toList();
 
-    // Force accounts provider to reload updated balances
+    await DbHelper.deleteTransactionWithReconciliation(id);
+
     await _ref.read(accountsProvider.notifier).loadAccounts();
   }
 
-  // Net Cash Flow Calculation over selected date range
   Future<double> getNetCashFlow(DateTime start, DateTime end) async {
     return await DbHelper.getNetCashFlow(
       start.toIso8601String(),
@@ -87,7 +169,6 @@ class TransactionsNotifier extends StateNotifier<List<Transaction>> {
     );
   }
 
-  // Category Breakdown Aggregation over selected date range
   Future<List<Map<String, dynamic>>> getCategoryBreakdown(DateTime start, DateTime end) async {
     return await DbHelper.getCategoryBreakdown(
       start.toIso8601String(),
