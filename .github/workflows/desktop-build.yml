@@ -1,0 +1,72 @@
+name: Desktop Release Builds (macOS, Windows, Linux)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build-macos:
+    name: Build macOS (.zip)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.41.1'
+          channel: 'stable'
+      - run: flutter pub get
+      - run: flutter build macos --release
+      - name: Package macOS .app
+        run: |
+          cd build/macos/Build/Products/Release
+          zip -r "${GITHUB_WORKSPACE}/fineX-macos.zip" finex.app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fineX-macos
+          path: fineX-macos.zip
+
+  build-windows:
+    name: Build Windows (.zip)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.41.1'
+          channel: 'stable'
+      - run: flutter pub get
+      - run: flutter build windows --release
+      - name: Package Windows Release
+        shell: pwsh
+        run: |
+          Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath fineX-windows.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fineX-windows
+          path: fineX-windows.zip
+
+  build-linux:
+    name: Build Linux (.tar.gz)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Linux GTK & Secret dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libsecret-1-dev libjsoncpp-dev libsqlite3-dev
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.41.1'
+          channel: 'stable'
+      - run: flutter pub get
+      - run: flutter build linux --release
+      - name: Package Linux Release
+        run: |
+          cd build/linux/x64/release/bundle
+          tar -czf "${GITHUB_WORKSPACE}/fineX-linux.tar.gz" .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fineX-linux
+          path: fineX-linux.tar.gz

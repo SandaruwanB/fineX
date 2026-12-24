@@ -226,6 +226,20 @@ class BackupService {
       final zipBytes = ZipEncoder().encode(archive);
       if (zipBytes == null) return false;
 
+      if (Platform.isMacOS || Platform.isWindows || Platform.isLinux) {
+        final savePath = await FilePicker.platform.saveFile(
+          dialogTitle: 'Save Encrypted fineX Backup',
+          fileName: 'finex_backup.zip',
+          type: FileType.custom,
+          allowedExtensions: ['zip'],
+        );
+        if (savePath == null || savePath.isEmpty) return false;
+        final normalizedPath =
+            savePath.toLowerCase().endsWith('.zip') ? savePath : '$savePath.zip';
+        await File(normalizedPath).writeAsBytes(zipBytes);
+        return true;
+      }
+
       final tempDir = await getTemporaryDirectory();
       final backupFile = File('${tempDir.path}/finex_backup.zip');
       await backupFile.writeAsBytes(zipBytes);

@@ -1,5 +1,8 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:path/path.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart' as sqflite_ffi;
 import 'package:sqflite_sqlcipher/sqflite.dart';
 import 'security_key_service.dart';
 
@@ -7,6 +10,9 @@ class DbHelper {
     static Database? _database;
     static Future<Database>? _initFuture;
     static bool _useIsolatedConnection = false;
+    static bool _ffiInitialized = false;
+
+    static bool get _usesFfi => Platform.isWindows || Platform.isLinux;
 
     /// Call with `true` inside background isolates (e.g. WorkManager) so the
     /// worker opens an independent native SQLCipher handle (`singleInstance: false`)
@@ -79,7 +85,43 @@ class DbHelper {
         );
     }
 
+    static Future<Database> _openFfiDatabase(String path) async {
+        if (!_ffiInitialized) {
+            sqflite_ffi.sqfliteFfiInit();
+            _ffiInitialized = true;
+        }
+        return await sqflite_ffi.databaseFactoryFfi.openDatabase(
+            path,
+            options: sqflite_ffi.OpenDatabaseOptions(
+                version: 9,
+                onConfigure: (db) async {
+                    try {
+                        await db.execute('PRAGMA busy_timeout = 10000');
+                    } catch (_) {}
+                    try {
+                        await db.execute('PRAGMA foreign_keys = ON');
+                    } catch (_) {}
+                },
+                onCreate: _onCreate,
+                onUpgrade: _onUpgrade,
+                onOpen: (db) async {
+                    try {
+                        await db.execute('PRAGMA journal_mode = WAL');
+                    } catch (_) {}
+                },
+            ),
+        );
+    }
+
     static Future<Database> _initDatabase() async {
+        if (_usesFfi) {
+            final appDir = await getApplicationSupportDirectory();
+            final path = join(appDir.path, 'finex.db');
+            final db = await _openFfiDatabase(path);
+            await db.rawQuery('SELECT count(*) FROM sqlite_master');
+            return db;
+        }
+
         final dbPath = await getDatabasesPath();
         final path = join(dbPath, 'finex.db');
         final encryptionKey = await SecurityKeyService.getDatabaseEncryptionKey();
