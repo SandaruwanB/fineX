@@ -26,6 +26,9 @@ require File.expand_path(File.join('packages', 'flutter_tools', 'bin', 'podhelpe
 
 flutter_macos_podfile_setup
 
+# Ensure SQLCipher 4.10+ autosetup finds macOS SDK headers & libm during pod install
+ENV['SDKROOT'] ||= `xcrun --sdk macosx --show-sdk-path`.strip
+
 target 'Runner' do
   use_frameworks!
 

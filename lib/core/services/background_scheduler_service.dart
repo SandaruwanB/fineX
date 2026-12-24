@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/widgets.dart';
 import 'package:workmanager/workmanager.dart';
 import 'db_helper.dart';
@@ -123,6 +124,7 @@ class BackgroundSchedulerService {
   static Future<void> initialize() => init();
 
   static Future<void> init() async {
+    if (!Platform.isAndroid && !Platform.isIOS) return;
     try {
       if (!_isInitialized) {
         await Workmanager().initialize(callbackDispatcher);
@@ -140,6 +142,7 @@ class BackgroundSchedulerService {
   /// Registers the hourly background worker when active schedules exist, or
   /// cancels it completely when none are active to eliminate idle wakeups.
   static Future<void> syncWorkerRegistration(bool hasActiveSchedules) async {
+    if (!Platform.isAndroid && !Platform.isIOS) return;
     try {
       if (!_isInitialized) {
         await Workmanager().initialize(callbackDispatcher);

@@ -6,6 +6,7 @@ class SecurityKeyService {
   static const FlutterSecureStorage _storage = FlutterSecureStorage(
     aOptions: AndroidOptions(encryptedSharedPreferences: true),
     iOptions: IOSOptions(accessibility: KeychainAccessibility.first_unlock),
+    mOptions: MacOsOptions(useDataProtectionKeyChain: false),
   );
 
   static const String _dbKeyStorageName = 'finex_db_aes_key_v1';
