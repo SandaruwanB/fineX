@@ -48,6 +48,7 @@ void main() {
       expect(map['transaction_id'], 'tx_123');
       expect(map['amount'], 1200.0);
       expect(map['flow_direction'], 'OUTFLOW');
+      expect(map.containsKey('is_tax_deductible'), isFalse);
 
       final roundtrip = TransactionSplit.fromMap(map);
       expect(roundtrip.id, 'split_1');

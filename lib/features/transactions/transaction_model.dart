@@ -144,7 +144,6 @@ class TransactionSplit {
       'amount': amount,
       'flow_direction': flowDirection,
       'description': description,
-      'is_tax_deductible': isTaxDeductible ? 1 : 0,
     };
   }
 
