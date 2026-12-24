@@ -16,10 +16,11 @@ import '../../features/transactions/presentation/fast_log_modal.dart';
 const _kSheetDark = Color(0xFF14171D);
 const _kEmerald = Color(0xFF10B981);
 
-/// Persistent single-canvas shell that hosts the active module screen and
+/// Persistent single-canvas shell that hosts the active module screen,
+/// intercepts system back gestures cleanly across ShellRoute tabs, and
 /// suspends the zero-jank Frosted Acrylic [FloatingLauncherDock] 16px above
 /// the Android/iOS bottom safe area.
-class FineXShell extends StatelessWidget {
+class FineXShell extends StatefulWidget {
   final String activeRoute;
   final Widget child;
 
@@ -30,27 +31,92 @@ class FineXShell extends StatelessWidget {
   });
 
   @override
+  State<FineXShell> createState() => _FineXShellState();
+}
+
+class _FineXShellState extends State<FineXShell> {
+  final List<String> _routeHistory = [];
+  DateTime? _lastBackPressTime;
+  bool _isNavigatingBack = false;
+
+  @override
+  void didUpdateWidget(covariant FineXShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.activeRoute != widget.activeRoute) {
+      if (_isNavigatingBack) {
+        _isNavigatingBack = false;
+      } else {
+        if (_routeHistory.isEmpty || _routeHistory.last != oldWidget.activeRoute) {
+          _routeHistory.add(oldWidget.activeRoute);
+          if (_routeHistory.length > 20) {
+            _routeHistory.removeAt(0);
+          }
+        }
+      }
+      if (widget.activeRoute == '/dashboard') {
+        _routeHistory.clear();
+      }
+    }
+  }
+
+  void _handleSystemBack() {
+    if (widget.activeRoute != '/dashboard') {
+      final target = _routeHistory.isNotEmpty
+          ? _routeHistory.removeLast()
+          : '/dashboard';
+      _isNavigatingBack = true;
+      context.go(target);
+      return;
+    }
+
+    final now = DateTime.now();
+    if (_lastBackPressTime == null ||
+        now.difference(_lastBackPressTime!) > const Duration(seconds: 2)) {
+      _lastBackPressTime = now;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Press back again to exit fineX'),
+            duration: Duration(seconds: 2),
+          ),
+        );
+    } else {
+      SystemNavigator.pop();
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
 
-    return Stack(
-      children: [
-        Positioned.fill(child: child),
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: bottomInset + 16,
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: AppBreakpoints.maxContentWidth),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: _FloatingLauncherDock(activeRoute: activeRoute),
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        _handleSystemBack();
+      },
+      child: Stack(
+        children: [
+          Positioned.fill(child: widget.child),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: bottomInset + 16,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: AppBreakpoints.maxContentWidth,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: _FloatingLauncherDock(activeRoute: widget.activeRoute),
+                ),
               ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

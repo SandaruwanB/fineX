@@ -10,6 +10,8 @@ const String scheduledPaymentsTaskKey = 'com.finex.scheduled_payments_task';
 void callbackDispatcher() {
   Workmanager().executeTask((task, inputData) async {
     WidgetsFlutterBinding.ensureInitialized();
+    // Open an independent SQLCipher handle so closing it never closes the foreground UI DB
+    DbHelper.setIsolatedMode(true);
     try {
       final now = DateTime.now();
       final schedulesData = await DbHelper.getScheduledPayments();
@@ -148,6 +150,7 @@ class BackgroundSchedulerService {
           _uniquePeriodicWorkName,
           scheduledPaymentsTaskKey,
           frequency: const Duration(hours: 1),
+          initialDelay: const Duration(minutes: 15),
           existingWorkPolicy: ExistingPeriodicWorkPolicy.keep,
           constraints: Constraints(
             networkType: NetworkType.notRequired,

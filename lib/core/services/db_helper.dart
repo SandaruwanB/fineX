@@ -6,6 +6,14 @@ import 'security_key_service.dart';
 class DbHelper {
     static Database? _database;
     static Future<Database>? _initFuture;
+    static bool _useIsolatedConnection = false;
+
+    /// Call with `true` inside background isolates (e.g. WorkManager) so the
+    /// worker opens an independent native SQLCipher handle (`singleInstance: false`)
+    /// and closing it never closes the foreground UI isolate's shared handle.
+    static void setIsolatedMode(bool isolated) {
+        _useIsolatedConnection = isolated;
+    }
 
     static Future<Database> get database async {
         if (_database != null && _database!.isOpen) {
@@ -28,7 +36,7 @@ class DbHelper {
     }
 
     /// Explicitly closes the database connection and releases all file locks.
-    /// Crucial for background isolates (Workmanager) to prevent locking the main UI thread.
+    /// Safe for background isolates when [setIsolatedMode(true)] is active.
     static Future<void> close() async {
         _initFuture = null;
         if (_database != null) {
@@ -41,11 +49,16 @@ class DbHelper {
         }
     }
 
-    static Future<Database> _openEncryptedDatabase(String path, String password) async {
+    static Future<Database> _openEncryptedDatabase(
+        String path,
+        String password, {
+        required bool singleInstance,
+    }) async {
         return await openDatabase(
             path,
             password: password,
             version: 9,
+            singleInstance: singleInstance,
             onConfigure: (db) async {
                 // Wait up to 10 seconds for locks to clear instead of throwing SQLiteDatabaseLockedException (code 5)
                 try {
@@ -71,19 +84,26 @@ class DbHelper {
         final path = join(dbPath, 'finex.db');
         final encryptionKey = await SecurityKeyService.getDatabaseEncryptionKey();
 
-        // Retry loop for transient lock/busy conditions (e.g. background worker active during app launch)
+        // Retry loop for transient lock/busy/closed conditions
         Object? lastError;
         for (int attempt = 0; attempt < 5; attempt++) {
             try {
-                final db = await _openEncryptedDatabase(path, encryptionKey);
+                // Background isolates always use singleInstance: false;
+                // foreground falls back to singleInstance: false on retry to self-heal stale native handles.
+                final useSingleInstance = !_useIsolatedConnection && attempt < 2;
+                final db = await _openEncryptedDatabase(
+                    path,
+                    encryptionKey,
+                    singleInstance: useSingleInstance,
+                );
                 // Verify access
                 await db.rawQuery('SELECT count(*) FROM sqlite_master');
                 return db;
             } catch (e) {
                 lastError = e;
+                _database = null;
                 if (attempt < 4) {
-                    // Backoff briefly to allow background worker to finish and release lock
-                    await Future.delayed(Duration(milliseconds: 250 * (attempt + 1)));
+                    await Future.delayed(Duration(milliseconds: 200 * (attempt + 1)));
                 }
             }
         }

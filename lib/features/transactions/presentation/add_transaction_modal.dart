@@ -34,6 +34,7 @@ class _AddTransactionModalState extends ConsumerState<AddTransactionModal> {
   String? _selectedTargetAccountId;
   bool _isSplitEnabled = false;
   bool _isTaxDeductible = false;
+  bool _isSaving = false;
   DateTime _selectedTimestamp = DateTime.now();
 
   final List<TransactionSplitDraft> _splits = [];
@@ -385,9 +386,12 @@ class _AddTransactionModalState extends ConsumerState<AddTransactionModal> {
   }
 
   Future<void> _saveTransaction() async {
+    if (_isSaving) return;
     if (!_formKey.currentState!.validate()) return;
 
-    final amount = double.tryParse(_amountController.text.trim()) ?? 0.0;
+    final cleanedAmount =
+        _amountController.text.replaceAll(',', '').trim();
+    final amount = double.tryParse(cleanedAmount) ?? 0.0;
     if (amount <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -476,7 +480,7 @@ class _AddTransactionModalState extends ConsumerState<AddTransactionModal> {
         }
       } else {
         finalSplits.add(TransactionSplit(
-          id: DateTime.now().millisecondsSinceEpoch.toString(),
+          id: DateTime.now().microsecondsSinceEpoch.toString(),
           transactionId: '',
           categoryId: _selectedCategoryId!,
           amount: amount,
@@ -495,56 +499,66 @@ class _AddTransactionModalState extends ConsumerState<AddTransactionModal> {
         ? _descriptionController.text.trim()
         : null;
 
-    if (_isEditing) {
-      await ref.read(transactionsProvider.notifier).updateTransaction(
-            id: widget.existingTransaction!.id,
-            flowDirection: flow,
-            transactionType: txType,
-            amount: amount,
-            categoryId: _flowDirection == 'TRANSFER'
-                ? null
-                : (_isSplitEnabled ? null : _selectedCategoryId),
-            accountId: _selectedAccountId!,
-            transferTargetAccountId:
-                _flowDirection == 'TRANSFER' ? _selectedTargetAccountId : null,
-            baseCurrencyAmount: amount,
-            exchangeRate: 1.0,
-            timestamp: _selectedTimestamp,
-            description: desc,
-            isTaxDeductible:
-                _flowDirection == 'EXPENSE' ? _isTaxDeductible : false,
-            splits: finalSplits,
-          );
-    } else {
-      await ref.read(transactionsProvider.notifier).addTransaction(
-            flowDirection: flow,
-            transactionType: txType,
-            amount: amount,
-            categoryId: _flowDirection == 'TRANSFER'
-                ? null
-                : (_isSplitEnabled ? null : _selectedCategoryId),
-            accountId: _selectedAccountId!,
-            transferTargetAccountId:
-                _flowDirection == 'TRANSFER' ? _selectedTargetAccountId : null,
-            baseCurrencyAmount: amount,
-            exchangeRate: 1.0,
-            timestamp: _selectedTimestamp,
-            description: desc,
-            isTaxDeductible:
-                _flowDirection == 'EXPENSE' ? _isTaxDeductible : false,
-            splits: finalSplits,
-          );
-    }
+    setState(() => _isSaving = true);
+    try {
+      if (_isEditing) {
+        await ref.read(transactionsProvider.notifier).updateTransaction(
+              id: widget.existingTransaction!.id,
+              flowDirection: flow,
+              transactionType: txType,
+              amount: amount,
+              categoryId: _flowDirection == 'TRANSFER'
+                  ? null
+                  : (_isSplitEnabled ? null : _selectedCategoryId),
+              accountId: _selectedAccountId!,
+              transferTargetAccountId:
+                  _flowDirection == 'TRANSFER' ? _selectedTargetAccountId : null,
+              baseCurrencyAmount: amount,
+              exchangeRate: 1.0,
+              timestamp: _selectedTimestamp,
+              description: desc,
+              isTaxDeductible:
+                  _flowDirection == 'EXPENSE' ? _isTaxDeductible : false,
+              splits: finalSplits,
+            );
+      } else {
+        await ref.read(transactionsProvider.notifier).addTransaction(
+              flowDirection: flow,
+              transactionType: txType,
+              amount: amount,
+              categoryId: _flowDirection == 'TRANSFER'
+                  ? null
+                  : (_isSplitEnabled ? null : _selectedCategoryId),
+              accountId: _selectedAccountId!,
+              transferTargetAccountId:
+                  _flowDirection == 'TRANSFER' ? _selectedTargetAccountId : null,
+              baseCurrencyAmount: amount,
+              exchangeRate: 1.0,
+              timestamp: _selectedTimestamp,
+              description: desc,
+              isTaxDeductible:
+                  _flowDirection == 'EXPENSE' ? _isTaxDeductible : false,
+              splits: finalSplits,
+            );
+      }
 
-    if (mounted) {
-      Navigator.pop(context);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            _isEditing ? 'Transaction updated.' : 'Transaction recorded.',
+      if (mounted) {
+        Navigator.pop(context);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              _isEditing ? 'Transaction updated.' : 'Transaction recorded.',
+            ),
           ),
-        ),
-      );
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isSaving = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not save transaction: $e')),
+        );
+      }
     }
   }
 
@@ -1061,7 +1075,7 @@ class _AddTransactionModalState extends ConsumerState<AddTransactionModal> {
                   Expanded(
                     flex: 2,
                     child: ElevatedButton(
-                      onPressed: _saveTransaction,
+                      onPressed: _isSaving ? null : _saveTransaction,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: activeAccent,
                         foregroundColor: Colors.white,
@@ -1071,13 +1085,24 @@ class _AddTransactionModalState extends ConsumerState<AddTransactionModal> {
                           borderRadius: BorderRadius.circular(14),
                         ),
                       ),
-                      child: Text(
-                        _isEditing ? 'Update Transaction' : 'Save Transaction',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 14.5,
-                        ),
-                      ),
+                      child: _isSaving
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : Text(
+                              _isEditing
+                                  ? 'Update Transaction'
+                                  : 'Save Transaction',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 14.5,
+                              ),
+                            ),
                     ),
                   ),
                 ],
