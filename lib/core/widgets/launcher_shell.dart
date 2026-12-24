@@ -88,6 +88,8 @@ class _FineXShellState extends State<FineXShell> {
 
   @override
   Widget build(BuildContext context) {
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final isDesktop = AppBreakpoints.isDesktop(screenWidth);
     final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
 
     return PopScope(
@@ -96,26 +98,261 @@ class _FineXShellState extends State<FineXShell> {
         if (didPop) return;
         _handleSystemBack();
       },
-      child: Stack(
-        children: [
-          Positioned.fill(child: widget.child),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: bottomInset + 16,
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  maxWidth: AppBreakpoints.maxContentWidth,
+      child: isDesktop
+          ? Row(
+              children: [
+                _DesktopSidebar(activeRoute: widget.activeRoute),
+                Expanded(child: widget.child),
+              ],
+            )
+          : Stack(
+              children: [
+                Positioned.fill(child: widget.child),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: bottomInset + 16,
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxWidth: AppBreakpoints.maxContentWidth,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: _FloatingLauncherDock(
+                          activeRoute: widget.activeRoute,
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: _FloatingLauncherDock(activeRoute: widget.activeRoute),
+              ],
+            ),
+    );
+  }
+}
+
+/// Clean Swiss-minimalist left navigation rail shown automatically on wide
+/// desktop windows (>= 960px), replacing the mobile floating dock.
+class _DesktopSidebar extends StatelessWidget {
+  final String activeRoute;
+
+  const _DesktopSidebar({required this.activeRoute});
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final sidebarBg =
+        isDark ? const Color(0xFF0E1116) : const Color(0xFFFFFFFF);
+    final borderColor = isDark
+        ? Colors.white.withValues(alpha: 0.08)
+        : const Color(0xFFDCE3EC);
+    final textPrimary =
+        isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
+    final textMuted =
+        isDark ? const Color(0xFF8B949E) : const Color(0xFF64748B);
+    final emerald = isDark ? _kEmerald : const Color(0xFF059669);
+
+    final navItems = <(String, String, IconData)>[
+      ('/dashboard', 'Overview', AppIcons.dashboard),
+      ('/analytics', 'Analytics', AppIcons.analytics),
+      ('/transactions', 'Transactions', AppIcons.history),
+      ('/accounts', 'Accounts', AppIcons.accounts),
+      ('/schedules', 'Schedules', AppIcons.schedules),
+      ('/categories', 'Categories', AppIcons.categories),
+      ('/settings', 'Settings', AppIcons.settings),
+    ];
+
+    return Material(
+      color: sidebarBg,
+      child: Container(
+        width: 236,
+        decoration: BoxDecoration(
+          color: sidebarBg,
+          border: Border(right: BorderSide(color: borderColor, width: 1)),
+        ),
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Brand Lockup
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: Row(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: Image.asset(
+                          'finex logo.png',
+                          width: 32,
+                          height: 32,
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'fineX',
+                            style: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.4,
+                              color: textPrimary,
+                            ),
+                          ),
+                          Text(
+                            'Personal Vault',
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w600,
+                              color: textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-              ),
+                const SizedBox(height: 20),
+
+                // Primary Quick Add CTA
+                SizedBox(
+                  height: 44,
+                  child: ElevatedButton.icon(
+                    onPressed: () {
+                      HapticFeedback.lightImpact();
+                      showAppModalSheet<void>(
+                        context: context,
+                        builder: (_) => const FastLogModal(
+                          initialFlow: 'OUTFLOW',
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.add_rounded, size: 19),
+                    label: const Text(
+                      'Add Transaction',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: emerald,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 18),
+
+                // Navigation Items
+                Expanded(
+                  child: ListView.separated(
+                    itemCount: navItems.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 4),
+                    itemBuilder: (context, index) {
+                      final (route, label, icon) = navItems[index];
+                      final isActive = activeRoute == route ||
+                          (route == '/transactions' && activeRoute == '/tax');
+                      return InkWell(
+                        onTap: () {
+                          if (activeRoute != route) {
+                            HapticFeedback.selectionClick();
+                            context.go(route);
+                          }
+                        },
+                        borderRadius: BorderRadius.circular(12),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 140),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 11,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isActive
+                                ? emerald.withValues(
+                                    alpha: isDark ? 0.14 : 0.10,
+                                  )
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: isActive
+                                  ? emerald.withValues(alpha: 0.35)
+                                  : Colors.transparent,
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                icon,
+                                size: 19,
+                                color: isActive ? emerald : textMuted,
+                              ),
+                              const SizedBox(width: 12),
+                              Text(
+                                label,
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: isActive
+                                      ? FontWeight.w800
+                                      : FontWeight.w600,
+                                  color: isActive ? textPrimary : textMuted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+
+                // Footer Status
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.03)
+                        : const Color(0xFFF4F6F9),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: borderColor),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.verified_user_outlined,
+                        size: 15,
+                        color: emerald,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'AES-256 Local Vault',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: textMuted,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -419,9 +656,11 @@ class _AppLauncherSheetState extends ConsumerState<_AppLauncherSheet>
             ),
           ),
           padding: EdgeInsets.fromLTRB(22, 12, 22, bottomInset + 22),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
+          child: SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
               // Minimalist Drag Handle
               const AppSheetHandle(),
               const SizedBox(height: 16),
@@ -527,6 +766,7 @@ class _AppLauncherSheetState extends ConsumerState<_AppLauncherSheet>
                 }),
               ),
             ],
+            ),
           ),
         ),
       ),

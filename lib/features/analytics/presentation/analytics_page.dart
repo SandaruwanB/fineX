@@ -408,6 +408,9 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage> {
           ],
         ),
         body: ResponsiveCenter(
+          maxWidth: AppBreakpoints.isDesktop(MediaQuery.sizeOf(context).width)
+              ? AppBreakpoints.maxDesktopContentWidth
+              : AppBreakpoints.maxContentWidth,
           child: RefreshIndicator(
             onRefresh: _onRefresh,
             color: emerald,
@@ -416,7 +419,14 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage> {
               physics: const AlwaysScrollableScrollPhysics(
                 parent: BouncingScrollPhysics(),
               ),
-              padding: EdgeInsets.fromLTRB(20, 8, 20, bottomClearance),
+              padding: EdgeInsets.fromLTRB(
+                20,
+                8,
+                20,
+                AppBreakpoints.isDesktop(MediaQuery.sizeOf(context).width)
+                    ? 32
+                    : bottomClearance,
+              ),
               children: [
                 // Horizon Filter Strip
                 SingleChildScrollView(
@@ -485,74 +495,133 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage> {
                 ),
                 const SizedBox(height: 14),
 
-                // Interactive Chart Card (Expenses / Income + Donut / 7-Day Trend)
-                _buildChartCard(
-                  sortedCategories: sortedCategories,
-                  categories: categories,
-                  periodTransactions: periodTransactions,
-                  activeTotal: activeTotal,
-                  isDark: isDark,
-                  cardColor: cardColor,
-                  borderColor: borderColor,
-                  textPrimary: textPrimary,
-                  textMuted: textMuted,
-                  emerald: emerald,
-                ),
-
-                // Needs / Wants / Savings Balance Card
-                if (totalInflow > 0 || totalOutflow > 0) ...[
-                  const SizedBox(height: 14),
-                  _buildBudgetRatioCard(
-                    inflow: totalInflow,
-                    needs: essentialOutflow,
-                    wants: discretionaryOutflow,
-                    savings: netCashFlow,
-                    isDark: isDark,
-                    cardColor: cardColor,
-                    borderColor: borderColor,
-                    textPrimary: textPrimary,
-                    textMuted: textMuted,
-                    emerald: emerald,
-                  ),
-                ],
-
-                // Unified Category Breakdown Card
-                if (sortedCategories.isNotEmpty && activeTotal > 0) ...[
-                  const SizedBox(height: 20),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          _selectedFlow == 'OUTFLOW'
-                              ? 'SPENDING BY CATEGORY'
-                              : 'INCOME BY CATEGORY',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.8,
-                            color: textMuted,
-                          ),
+                // Interactive Chart + Breakdown (2-column Bento on Desktop, stacked on Mobile)
+                if (AppBreakpoints.isDesktop(MediaQuery.sizeOf(context).width))
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        flex: 11,
+                        child: Column(
+                          children: [
+                            _buildChartCard(
+                              sortedCategories: sortedCategories,
+                              categories: categories,
+                              periodTransactions: periodTransactions,
+                              activeTotal: activeTotal,
+                              isDark: isDark,
+                              cardColor: cardColor,
+                              borderColor: borderColor,
+                              textPrimary: textPrimary,
+                              textMuted: textMuted,
+                              emerald: emerald,
+                            ),
+                            if (totalInflow > 0 || totalOutflow > 0) ...[
+                              const SizedBox(height: 16),
+                              _buildBudgetRatioCard(
+                                inflow: totalInflow,
+                                needs: essentialOutflow,
+                                wants: discretionaryOutflow,
+                                savings: netCashFlow,
+                                isDark: isDark,
+                                cardColor: cardColor,
+                                borderColor: borderColor,
+                                textPrimary: textPrimary,
+                                textMuted: textMuted,
+                                emerald: emerald,
+                              ),
+                            ],
+                          ],
                         ),
-                        Text(
-                          '${sortedCategories.length} ${sortedCategories.length == 1 ? 'category' : 'categories'}',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: textMuted,
-                          ),
+                      ),
+                      const SizedBox(width: 18),
+                      Expanded(
+                        flex: 10,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (sortedCategories.isNotEmpty && activeTotal > 0) ...[
+                              Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 4),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text(
+                                      _selectedFlow == 'OUTFLOW'
+                                          ? 'SPENDING BY CATEGORY'
+                                          : 'INCOME BY CATEGORY',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: 0.8,
+                                        color: textMuted,
+                                      ),
+                                    ),
+                                    Text(
+                                      '${sortedCategories.length} ${sortedCategories.length == 1 ? 'category' : 'categories'}',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        color: textMuted,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              _buildCategoryBreakdownCard(
+                                sortedEntries: sortedCategories,
+                                categories: categories,
+                                periodTransactions: periodTransactions,
+                                accounts: accounts,
+                                total: activeTotal,
+                                isDark: isDark,
+                                cardColor: cardColor,
+                                borderColor: borderColor,
+                                textPrimary: textPrimary,
+                                textMuted: textMuted,
+                                emerald: emerald,
+                              ),
+                            ] else
+                              Container(
+                                padding: const EdgeInsets.all(28),
+                                decoration: BoxDecoration(
+                                  color: cardColor,
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(color: borderColor),
+                                ),
+                                child: Column(
+                                  children: [
+                                    Icon(
+                                      Icons.pie_chart_outline_rounded,
+                                      size: 28,
+                                      color: textMuted,
+                                    ),
+                                    const SizedBox(height: 10),
+                                    Text(
+                                      'No category activity for this period',
+                                      style: TextStyle(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: textPrimary,
+                                      ),
+                                      textAlign: TextAlign.center,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                          ],
                         ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  _buildCategoryBreakdownCard(
-                    sortedEntries: sortedCategories,
+                      ),
+                    ],
+                  )
+                else ...[
+                  // Mobile / Tablet stacked layout (100% unchanged)
+                  _buildChartCard(
+                    sortedCategories: sortedCategories,
                     categories: categories,
                     periodTransactions: periodTransactions,
-                    accounts: accounts,
-                    total: activeTotal,
+                    activeTotal: activeTotal,
                     isDark: isDark,
                     cardColor: cardColor,
                     borderColor: borderColor,
@@ -560,6 +629,67 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage> {
                     textMuted: textMuted,
                     emerald: emerald,
                   ),
+
+                  if (totalInflow > 0 || totalOutflow > 0) ...[
+                    const SizedBox(height: 14),
+                    _buildBudgetRatioCard(
+                      inflow: totalInflow,
+                      needs: essentialOutflow,
+                      wants: discretionaryOutflow,
+                      savings: netCashFlow,
+                      isDark: isDark,
+                      cardColor: cardColor,
+                      borderColor: borderColor,
+                      textPrimary: textPrimary,
+                      textMuted: textMuted,
+                      emerald: emerald,
+                    ),
+                  ],
+
+                  if (sortedCategories.isNotEmpty && activeTotal > 0) ...[
+                    const SizedBox(height: 20),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            _selectedFlow == 'OUTFLOW'
+                                ? 'SPENDING BY CATEGORY'
+                                : 'INCOME BY CATEGORY',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.8,
+                              color: textMuted,
+                            ),
+                          ),
+                          Text(
+                            '${sortedCategories.length} ${sortedCategories.length == 1 ? 'category' : 'categories'}',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    _buildCategoryBreakdownCard(
+                      sortedEntries: sortedCategories,
+                      categories: categories,
+                      periodTransactions: periodTransactions,
+                      accounts: accounts,
+                      total: activeTotal,
+                      isDark: isDark,
+                      cardColor: cardColor,
+                      borderColor: borderColor,
+                      textPrimary: textPrimary,
+                      textMuted: textMuted,
+                      emerald: emerald,
+                    ),
+                  ],
                 ],
               ],
             ),

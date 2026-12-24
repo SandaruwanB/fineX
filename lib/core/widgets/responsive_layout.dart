@@ -6,14 +6,17 @@ class AppBreakpoints {
 
   static const double compact = 600.0;
   static const double medium = 840.0;
+  static const double desktop = 960.0;
 
   static const double maxContentWidth = 840.0;
+  static const double maxDesktopContentWidth = 1180.0;
   static const double maxFormWidth = 460.0;
   static const double maxNavWidth = 600.0;
   static const double maxSheetWidth = 560.0;
 
   static bool isWide(double width) => width >= compact;
   static bool isExpanded(double width) => width >= medium;
+  static bool isDesktop(double width) => width >= desktop;
 }
 
 /// Centers content and constrains maximum width on tablets / wide windows

@@ -422,6 +422,9 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
           ],
         ),
         body: ResponsiveCenter(
+          maxWidth: AppBreakpoints.isDesktop(MediaQuery.sizeOf(context).width)
+              ? AppBreakpoints.maxDesktopContentWidth
+              : AppBreakpoints.maxContentWidth,
           child: SafeArea(
             bottom: false,
             child: RefreshIndicator(
@@ -450,121 +453,229 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                         const SizedBox(height: 14),
                       ],
 
-                      // 2. Hero Balance Card (1-tap -> Accounts)
-                      FadeSlideTransition(
-                        delay: Duration.zero,
-                        child: _buildHeroBalanceCard(
-                          isDark: isDark,
-                          cardColor: cardColor,
-                          borderColor: borderColor,
-                          textPrimary: textPrimary,
-                          textMuted: textMuted,
-                          emerald: emerald,
-                          netWorth: totalNetWorth,
-                          liquid: liquidTotal,
-                          liability: liabilityTotal,
-                          monthlyGrowthRate: monthlyGrowthRate,
-                          sparklineSpots: sparklineSpots,
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-
-                      // 3. Monthly Income & Spent Strip (1-tap -> Analytics)
-                      FadeSlideTransition(
-                        delay: const Duration(milliseconds: 50),
-                        child: _buildMonthlySummaryRow(
-                          isDark: isDark,
-                          cardColor: cardColor,
-                          borderColor: borderColor,
-                          textPrimary: textPrimary,
-                          textMuted: textMuted,
-                          emerald: emerald,
-                          monthInflow: thisMonthInflow,
-                          monthOutflow: thisMonthOutflow,
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-
-                      // 4. Monochrome Quick Action Row
-                      FadeSlideTransition(
-                        delay: const Duration(milliseconds: 90),
-                        child: _buildQuickActionsRow(
-                          isDark: isDark,
-                          cardColor: cardColor,
-                          borderColor: borderColor,
-                          textPrimary: textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 26),
-
-                      // 5. Accounts Horizontal Strip
-                      FadeSlideTransition(
-                        delay: const Duration(milliseconds: 120),
-                        child: Column(
+                      if (AppBreakpoints.isDesktop(MediaQuery.sizeOf(context).width))
+                        Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            AppSectionHeader(
-                              title: 'Accounts',
-                              actionLabel: 'Manage',
-                              actionColor: textMuted,
-                              onActionTap: () {
-                                HapticFeedback.selectionClick();
-                                context.go('/accounts');
-                              },
+                            // Left Column: Net Worth + Monthly Cash Flow + Quick Actions + Accounts
+                            Expanded(
+                              flex: 12,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  _buildHeroBalanceCard(
+                                    isDark: isDark,
+                                    cardColor: cardColor,
+                                    borderColor: borderColor,
+                                    textPrimary: textPrimary,
+                                    textMuted: textMuted,
+                                    emerald: emerald,
+                                    netWorth: totalNetWorth,
+                                    liquid: liquidTotal,
+                                    liability: liabilityTotal,
+                                    monthlyGrowthRate: monthlyGrowthRate,
+                                    sparklineSpots: sparklineSpots,
+                                  ),
+                                  const SizedBox(height: 14),
+                                  _buildMonthlySummaryRow(
+                                    isDark: isDark,
+                                    cardColor: cardColor,
+                                    borderColor: borderColor,
+                                    textPrimary: textPrimary,
+                                    textMuted: textMuted,
+                                    emerald: emerald,
+                                    monthInflow: thisMonthInflow,
+                                    monthOutflow: thisMonthOutflow,
+                                  ),
+                                  const SizedBox(height: 14),
+                                  _buildQuickActionsRow(
+                                    isDark: isDark,
+                                    cardColor: cardColor,
+                                    borderColor: borderColor,
+                                    textPrimary: textPrimary,
+                                  ),
+                                  const SizedBox(height: 22),
+                                  AppSectionHeader(
+                                    title: 'Accounts',
+                                    actionLabel: 'Manage',
+                                    actionColor: textMuted,
+                                    onActionTap: () {
+                                      HapticFeedback.selectionClick();
+                                      context.go('/accounts');
+                                    },
+                                  ),
+                                  const SizedBox(height: 12),
+                                  _buildAccountsCarousel(
+                                    accounts: accounts,
+                                    isDark: isDark,
+                                    cardColor: cardColor,
+                                    borderColor: borderColor,
+                                    textPrimary: textPrimary,
+                                    textMuted: textMuted,
+                                  ),
+                                ],
+                              ),
                             ),
-                            const SizedBox(height: 12),
-                            _buildAccountsCarousel(
-                              accounts: accounts,
-                              isDark: isDark,
-                              cardColor: cardColor,
-                              borderColor: borderColor,
-                              textPrimary: textPrimary,
-                              textMuted: textMuted,
+                            const SizedBox(width: 20),
+                            // Right Column: Recent Activity immediately visible above the fold
+                            Expanded(
+                              flex: 10,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  AppSectionHeader(
+                                    title: 'Recent Activity',
+                                    actionLabel: 'See All',
+                                    actionColor: textMuted,
+                                    onActionTap: () {
+                                      HapticFeedback.selectionClick();
+                                      context.go('/transactions');
+                                    },
+                                  ),
+                                  const SizedBox(height: 12),
+                                  if (recentTxs.isEmpty)
+                                    _buildEmptyActivityCard(
+                                      isDark: isDark,
+                                      cardColor: cardColor,
+                                      borderColor: borderColor,
+                                      textPrimary: textPrimary,
+                                      textMuted: textMuted,
+                                    )
+                                  else
+                                    _buildUnifiedActivityCard(
+                                      recentTxs: recentTxs,
+                                      categories: categories,
+                                      accounts: accounts,
+                                      isDark: isDark,
+                                      cardColor: cardColor,
+                                      borderColor: borderColor,
+                                      textPrimary: textPrimary,
+                                      textMuted: textMuted,
+                                      emerald: emerald,
+                                    ),
+                                ],
+                              ),
                             ),
                           ],
+                        )
+                      else ...[
+                        // Mobile / Tablet stacked layout (100% unchanged)
+                        // 2. Hero Balance Card (1-tap -> Accounts)
+                        FadeSlideTransition(
+                          delay: Duration.zero,
+                          child: _buildHeroBalanceCard(
+                            isDark: isDark,
+                            cardColor: cardColor,
+                            borderColor: borderColor,
+                            textPrimary: textPrimary,
+                            textMuted: textMuted,
+                            emerald: emerald,
+                            netWorth: totalNetWorth,
+                            liquid: liquidTotal,
+                            liability: liabilityTotal,
+                            monthlyGrowthRate: monthlyGrowthRate,
+                            sparklineSpots: sparklineSpots,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 26),
+                        const SizedBox(height: 14),
 
-                      // 6. Unified Recent Activity Card
-                      FadeSlideTransition(
-                        delay: const Duration(milliseconds: 150),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            AppSectionHeader(
-                              title: 'Recent Activity',
-                              actionLabel: 'See All',
-                              actionColor: textMuted,
-                              onActionTap: () {
-                                HapticFeedback.selectionClick();
-                                context.go('/transactions');
-                              },
-                            ),
-                            const SizedBox(height: 12),
-                            if (recentTxs.isEmpty)
-                              _buildEmptyActivityCard(
-                                isDark: isDark,
-                                cardColor: cardColor,
-                                borderColor: borderColor,
-                                textPrimary: textPrimary,
-                                textMuted: textMuted,
-                              )
-                            else
-                              _buildUnifiedActivityCard(
-                                recentTxs: recentTxs,
-                                categories: categories,
+                        // 3. Monthly Income & Spent Strip (1-tap -> Analytics)
+                        FadeSlideTransition(
+                          delay: const Duration(milliseconds: 50),
+                          child: _buildMonthlySummaryRow(
+                            isDark: isDark,
+                            cardColor: cardColor,
+                            borderColor: borderColor,
+                            textPrimary: textPrimary,
+                            textMuted: textMuted,
+                            emerald: emerald,
+                            monthInflow: thisMonthInflow,
+                            monthOutflow: thisMonthOutflow,
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+
+                        // 4. Monochrome Quick Action Row
+                        FadeSlideTransition(
+                          delay: const Duration(milliseconds: 90),
+                          child: _buildQuickActionsRow(
+                            isDark: isDark,
+                            cardColor: cardColor,
+                            borderColor: borderColor,
+                            textPrimary: textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 26),
+
+                        // 5. Accounts Horizontal Strip
+                        FadeSlideTransition(
+                          delay: const Duration(milliseconds: 120),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              AppSectionHeader(
+                                title: 'Accounts',
+                                actionLabel: 'Manage',
+                                actionColor: textMuted,
+                                onActionTap: () {
+                                  HapticFeedback.selectionClick();
+                                  context.go('/accounts');
+                                },
+                              ),
+                              const SizedBox(height: 12),
+                              _buildAccountsCarousel(
                                 accounts: accounts,
                                 isDark: isDark,
                                 cardColor: cardColor,
                                 borderColor: borderColor,
                                 textPrimary: textPrimary,
                                 textMuted: textMuted,
-                                emerald: emerald,
                               ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
+                        const SizedBox(height: 26),
+
+                        // 6. Unified Recent Activity Card
+                        FadeSlideTransition(
+                          delay: const Duration(milliseconds: 150),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              AppSectionHeader(
+                                title: 'Recent Activity',
+                                actionLabel: 'See All',
+                                actionColor: textMuted,
+                                onActionTap: () {
+                                  HapticFeedback.selectionClick();
+                                  context.go('/transactions');
+                                },
+                              ),
+                              const SizedBox(height: 12),
+                              if (recentTxs.isEmpty)
+                                _buildEmptyActivityCard(
+                                  isDark: isDark,
+                                  cardColor: cardColor,
+                                  borderColor: borderColor,
+                                  textPrimary: textPrimary,
+                                  textMuted: textMuted,
+                                )
+                              else
+                                _buildUnifiedActivityCard(
+                                  recentTxs: recentTxs,
+                                  categories: categories,
+                                  accounts: accounts,
+                                  isDark: isDark,
+                                  cardColor: cardColor,
+                                  borderColor: borderColor,
+                                  textPrimary: textPrimary,
+                                  textMuted: textMuted,
+                                  emerald: emerald,
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
 
                       // Clearance for floating Menu + Quick Add dock
                       SizedBox(height: MediaQuery.viewPaddingOf(context).bottom + 108),
